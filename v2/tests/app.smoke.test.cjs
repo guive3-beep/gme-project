@@ -14,6 +14,7 @@ test('all local application modules render with seeded data and no Supabase conn
  context.window=context;
  vm.createContext(context);
  vm.runInContext(fs.readFileSync(require.resolve('../core.js'),'utf8'),context);
+ vm.runInContext(fs.readFileSync(require.resolve('../db.js'),'utf8'),context);
  vm.runInContext(fs.readFileSync(require.resolve('../app.js'),'utf8'),context);
  const views=['home','projects','budget','subbudgets','apu','resources','units','itemCatalog','templates','revisions','metrados','schedule','valuations','curve','analytic','poly','reports','database'];
  for(const view of views){
