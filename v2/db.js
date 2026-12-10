@@ -2,14 +2,25 @@
 (function(root){
 'use strict';
 const KEY='gme-v2-supabase-config';
+const CONFIG_VERSION='gme-supabase-project-2026-12';
+const DEFAULT_CONFIG=Object.freeze({
+ url:'https://tjjvbtavaypxrgrkxsxx.supabase.co',
+ anonKey:'sb_publishable_xAQKWJftYshonYoT4iRtsw_nd6hfkOg'
+});
 let client=null;
-function config(){try{return JSON.parse(localStorage.getItem(KEY)||'{}')}catch{return {}}}
+function config(){
+ try{
+  const saved=JSON.parse(localStorage.getItem(KEY)||'{}');
+  if(saved.version===CONFIG_VERSION)return {...DEFAULT_CONFIG,...saved};
+ }catch{}
+ return {...DEFAULT_CONFIG};
+}
 function saveConfig(url,anonKey){
  const u=String(url||'').trim().replace(/\/$/,'');
  const k=String(anonKey||'').trim();
  if(!/^https:\/\/[a-z0-9-]+\.supabase\.co$/i.test(u))throw new Error('URL Supabase no válida');
  if(!k)throw new Error('Falta la clave pública anon/publishable');
- localStorage.setItem(KEY,JSON.stringify({url:u,anonKey:k}));
+ localStorage.setItem(KEY,JSON.stringify({version:CONFIG_VERSION,url:u,anonKey:k}));
  client=null;return true;
 }
 function getClient(){
@@ -23,8 +34,14 @@ async function test(){
  const sb=getClient();
  const {data,error}=await sb.auth.getSession();if(error)throw error;
  const {error:dbError}=await sb.from('organizations').select('id').limit(1);
- if(dbError && dbError.code!=='PGRST116')throw dbError;
- return {connected:true,authenticated:!!data.session,user:data.session?.user?.email||null};
+ const schemaReady=!dbError;
+ return {
+  connected:true,
+  schemaReady,
+  schemaError:dbError?.message||null,
+  authenticated:!!data.session,
+  user:data.session?.user?.email||null
+ };
 }
 async function signIn(email,password){const {data,error}=await getClient().auth.signInWithPassword({email,password});if(error)throw error;return data}
 async function signUp(email,password){const {data,error}=await getClient().auth.signUp({email,password});if(error)throw error;return data}
