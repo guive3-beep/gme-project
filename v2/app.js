@@ -20,7 +20,7 @@ function treeItems(parentId=null,seen=new Set()){const out=[];d.items.filter(x=>
 function itemModal(kind='item',x=null){
  const opts=d.items.filter(p=>p.subbudgetId===d.activeSubbudgetId&&p.kind!=='item'&&p.id!==x?.id).map(p=>`<option value="${p.id}" ${x?.parentId===p.id?'selected':''}>${p.code} · ${p.name}</option>`).join('');
  modal(x?'Editar fila':'Agregar fila',`<div class="formgrid">
- <div class="field"><label>Tipo</label><select id="kind"><option value="chapter">Título</option><option value="subchapter">Subtítulo</option><option value="item">Partida</option></select></div>
+ <div class="field"><label>Tipo</label><select id="kind" onchange="updateParentOptions(this.value)"><option value="chapter">Título</option><option value="subchapter">Subtítulo</option><option value="item">Partida</option></select></div>
  <div class="field"><label>Elemento superior</label><select id="parentId"><option value="">(Sin padre)</option>${opts}</select></div>
  <div class="field"><label>Código</label><input id="code" value="${x?.code||''}"></div>
  <div class="field span2"><label>Descripción</label><input id="name" value="${x?.name||''}"></div>
@@ -36,8 +36,9 @@ function itemModal(kind='item',x=null){
   if(!validation.valid){if(x)Object.assign(x,previous);else d.items.pop();return toast(validation.errors[0])}
   save();render()
  });
- if(x)$('kind').value=x.kind;else $('kind').value=kind;
+ if(x)$('kind').value=x.kind;else $('kind').value=kind;updateParentOptions($('kind').value);
 }
+function updateParentOptions(kind){const select=$('parentId');if(!select)return;Array.from(select.options).forEach(o=>{if(!o.value)return;const p=d.items.find(x=>x.id===o.value);o.hidden=kind==='chapter'||!p||(kind==='subchapter'?p.kind!=='chapter':kind==='item'?!['chapter','subchapter'].includes(p.kind):false)});if(select.selectedOptions[0]?.hidden)select.value=''}
 function duplicateItem(id){const x=d.items.find(z=>z.id===id);if(!x)return;const copy=JSON.parse(JSON.stringify(x));copy.id=uid('BI');modal('Duplicar partida','<div class="field"><label>Nuevo código</label><input id="ducode" value="'+esc(copy.code+'.1')+'"></div><div class="field"><label>Descripción</label><input id="duname" value="'+esc(copy.name+' (copia)')+'"></div>',()=>{const code=$('ducode').value.trim(),name=$('duname').value.trim();if(!code||!name)return toast('Código y descripción obligatorios');if(d.items.some(y=>y.subbudgetId===copy.subbudgetId&&y.code===code))return toast('El código ya existe en el subpresupuesto');copy.code=code;copy.name=name;d.items.push(copy);save();render()})}
 function editItem(id){itemModal('item',d.items.find(x=>x.id===id))}
 function move(id,n){const x=d.items.find(z=>z.id===id);if(!x)return;const siblings=d.items.filter(z=>z.parentId===x.parentId&&z.kind===x.kind),at=siblings.findIndex(z=>z.id===id),other=siblings[at+n];if(!other)return;const i=d.items.indexOf(x),j=d.items.indexOf(other);[d.items[i],d.items[j]]=[d.items[j],d.items[i]];save();render()}
