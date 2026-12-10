@@ -26,4 +26,18 @@ test('all local application modules render with seeded data and no Supabase conn
  }
  assert.ok(storage.has('gme-v2-local'));
  assert.ok(storage.has('gme-v2-project-vault'));
+ context.newProjectModal();
+ elements.get('npname').value='Proyecto de prueba';
+ elements.get('npcode').value='TEST-002';
+ elements.get('npclient').value='Cliente de prueba';
+ elements.get('npdays').value='90';
+ elements.get('saveModal').onclick();
+ let vault=JSON.parse(storage.get('gme-v2-project-vault'));
+ assert.equal(vault.projects.length,2);
+ const createdId=vault.activeId;
+ assert.notEqual(createdId,'P001');
+ context.switchProject('P001');
+ assert.equal(JSON.parse(storage.get('gme-v2-local')).projectId,'P001');
+ context.switchProject(createdId);
+ assert.equal(JSON.parse(storage.get('gme-v2-local')).project.code,'TEST-002');
 });
