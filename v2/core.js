@@ -59,11 +59,23 @@ function validatePolynomial(monomials){
   if(!Number.isFinite(Number(m.coef))||Number(m.coef)<0.05)errors.push('Coeficiente menor que 0.05 o no válido en monomio '+(i+1));
   const iu=String(m.iu||'').split(',').map(x=>x.trim()).filter(Boolean);
   if(!iu.length)errors.push('Falta IU en monomio '+(i+1));
+  if(iu.some(code=>!/^\\d{2}(?:-\\d+)?$/.test(code)))errors.push('Formato de IU no válido en monomio '+(i+1));
   if(iu.length>3)errors.push('Más de tres IU en monomio '+(i+1));
  });
  const coefficientSum=sum(monomials,m=>Number(m.coef)||0);
  if(Math.abs(coefficientSum-1)>0.0001)errors.push('La suma de coeficientes debe ser 1.0000');
  return {valid:errors.length===0,errors,coefficientSum:round(coefficientSum,4)};
+}
+function calcPolynomial(monomials){
+ const validation=validatePolynomial(monomials),details=[];let factor=0;
+ monomials.forEach((m,i)=>{
+  const codes=String(m.iu||'').split(',').map(x=>x.trim()).filter(Boolean);
+  if(codes.length!==1||!(Number(m.baseIndex)>0)||!(Number(m.currentIndex)>0)){details.push({index:i+1,calculable:false,reason:codes.length!==1?'Requiere un solo IU por monomio para este cálculo': 'Faltan índices base y/o actual'});return}
+  const ratio=Number(m.currentIndex)/Number(m.baseIndex),part=Number(m.coef)*ratio;factor+=part;
+  details.push({index:i+1,iu:codes[0],ratio,coefficient:Number(m.coef),partial:part,calculable:true});
+ });
+ const calculable=validation.valid&&details.length===monomials.length&&details.every(x=>x.calculable);
+ return {valid:validation.valid,calculable,details,factor:calculable?round(factor,6):null,adjustment:calculable?round(factor-1,6):null,errors:validation.errors};
 }
 function scheduleCPM(tasks){
  const ids=new Set(),byName=new Map();
@@ -91,5 +103,5 @@ function scheduleCPM(tasks){
 function cumulativeValuations(vals){
  let acc=0;return vals.slice().sort((a,b)=>String(a.date).localeCompare(String(b.date))).map(v=>{acc+=num(v.amount,'Valorización');return {...v,cumulative:round(acc),percent:0}});
 }
-root.GMECore=Object.freeze({round,validateBudget,calcBudget,calcApu,validatePolynomial,scheduleCPM,cumulativeValuations});
+root.GMECore=Object.freeze({round,validateBudget,calcBudget,calcApu,validatePolynomial,calcPolynomial,scheduleCPM,cumulativeValuations});
 })(window);
