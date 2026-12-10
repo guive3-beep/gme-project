@@ -17,6 +17,7 @@ function validateBudget(items){
    else if(x.kind==='subchapter' && parent.kind!=='chapter')errors.push('Un subtítulo debe depender de un título: '+x.code);
    else if(x.kind==='item' && !['chapter','subchapter'].includes(parent.kind))errors.push('Una partida debe depender de un título o subtítulo: '+x.code);
   }
+  if(x.parentId){const seen=new Set([x.id]);let parent=byId.get(x.parentId);while(parent){if(seen.has(parent.id)){errors.push('Se detectó una referencia circular en '+x.code);break}seen.add(parent.id);parent=byId.get(parent.parentId)}}
   if(!x.id)errors.push('Existe una fila sin identificador');
   if(ids.has(x.id))errors.push('Identificador duplicado: '+x.id);ids.add(x.id);
   if(!String(x.code||'').trim())errors.push('Fila sin código: '+(x.name||x.id));
