@@ -78,3 +78,24 @@ Importación/exportación Excel/CSV y respaldos JSON con validación previa, rep
 - El frontend actual sigue siendo el prototipo monolítico y guarda en localStorage.
 - Aún falta implementar la capa de acceso a datos Supabase, autenticación, CRUD transaccional, migración de datos locales, interfaz v2 y pruebas RLS.
 - No ejecutar el esquema en una base productiva sin revisión y pruebas en un proyecto Supabase independiente de GME.
+
+## Implementación incremental y controles añadidos
+
+La interfaz V2 incorpora un motor de dominio separado (`core.js`) para mantener los cálculos fuera de la capa de presentación. El presupuesto conserva su cálculo desde partidas y precios unitarios; el APU calcula el costo unitario a partir de factores y precios del catálogo; la validación de fórmula revisa suma de coeficientes, umbral, número de monomios y cantidad de IU declaradas; el cronograma calcula fechas tempranas/tardías y holgura con relaciones FS sobre días corridos.
+
+El conector `db.js` permite configurar el cliente público de Supabase, iniciar/cerrar sesión, crear una organización mediante la función RPC y consultar membresías. No contiene clave privilegiada. La pantalla de conexión deja explícito que el resto de módulos aún no está sincronizado.
+
+El SQL V2 añade controles RLS para que el rol `viewer` sea de solo lectura y triggers que verifican referencias dentro de la misma organización, presupuesto o proyecto. Estos controles son una base de diseño, no una certificación: deben probarse con usuarios y datos de prueba en un proyecto Supabase aislado antes de cualquier uso real.
+
+## Pendientes de cierre funcional
+
+1. Ejecutar y corregir el SQL en PostgreSQL/Supabase de desarrollo; añadir pruebas de RLS para cada rol.
+2. Construir la jerarquía persistente proyecto → presupuesto → subpresupuesto → títulos/subtítulos → partidas, conectada a `budget_tree` y `budget_items`.
+3. Integrar CRUD transaccional de catálogos, unidades, precios históricos y plantillas APU; al insertar en un presupuesto, guardar snapshots inmutables de descripción, unidad, IU y precio.
+4. Completar procesamiento de presupuesto, gastos generales y pie configurable, impuestos y reportes.
+5. Integrar hojas de metrados con sus fórmulas, parciales y vínculo con partidas.
+6. Completar fórmula polinómica con IU y series oficiales verificadas, periodos base/mes, coeficientes derivados de incidencia y validación normativa.
+7. Completar programación con calendarios, vínculos FS/SS/FF/SF, restricciones, ruta crítica y cronograma valorizado.
+8. Completar valorización mensual por partida, acumulados, reajustes, amortizaciones, retenciones, deductivos y estados de aprobación conforme al contrato.
+9. Generar curva S desde el cronograma valorizado y la ejecución real; calcular escenarios de retraso con supuestos explícitos.
+10. Ejecutar pruebas automatizadas de interfaz, persistencia, permisos, importación/exportación y restauración; luego publicar una versión de prueba en Pages.
