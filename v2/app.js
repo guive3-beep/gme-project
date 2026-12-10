@@ -228,7 +228,6 @@ function importBudgetCsv(input){
   const importedIds=new Set([...sbMap.values()].map(x=>x.id)),codeMap=new Map(),created=[];
   staged.filter(x=>x.kind!=='item').forEach(r=>{const sb=sbMap.get(r.subCode),row={id:uid('BI'),subbudgetId:sb.id,code:r.code,name:r.name,kind:r.kind,parentId:null,unit:'',qty:0,price:0,apu:[],_parentCode:r.parentCode};d.items.push(row);created.push(row);codeMap.set(r.subCode+'|'+r.code,row)});
   let missing=0;
-  created.filter(x=>x.kind==='subchapter').forEach(row=>{const parent=codeMap.get(row.subbudgetId===sbMap.get(staged.find(r=>r.code===row.code)?.subCode)?.id?'':'')||null;});
   staged.filter(x=>x.kind==='subchapter').forEach(r=>{const row=codeMap.get(r.subCode+'|'+r.code),parent=codeMap.get(r.subCode+'|'+r.parentCode);if(!parent||parent.kind!=='chapter'){d.items=d.items.filter(x=>x!==row);codeMap.delete(r.subCode+'|'+r.code);missing++}else row.parentId=parent.id});
   staged.filter(x=>x.kind==='item').forEach(r=>{const sb=sbMap.get(r.subCode),parent=codeMap.get(r.subCode+'|'+r.parentCode);if(!parent||!['chapter','subchapter'].includes(parent.kind)){missing++;return}d.items.push({id:uid('BI'),subbudgetId:sb.id,code:r.code,name:r.name,kind:'item',parentId:parent.id,unit:r.unit,qty:r.qty,price:r.price,apu:[]})});
   for(const id of importedIds){const check=GMECore.validateBudget(d.items.filter(x=>x.subbudgetId===id));if(!check.valid){d.items=oldItems;d.subbudgets=oldSubs;d.activeSubbudgetId=oldActive;return toast('Importación cancelada: '+check.errors[0])}}
