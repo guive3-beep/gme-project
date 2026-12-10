@@ -10,6 +10,7 @@ Esto significa que los datos quedan en el navegador y perfil del equipo donde se
 
 1. **Proyectos locales:** alta y cambio entre proyectos con datos aislados.
 2. **Subpresupuestos:** división por componentes/sectores y selección del subpresupuesto activo.
+3. **Catálogo de títulos:** biblioteca reutilizable de títulos para estructurar nuevos presupuestos.
 3. **Presupuesto:** árbol de títulos, subtítulos y partidas; edición, inserción, movimiento, duplicación y eliminación con descendientes.
 4. **Catálogo de recursos:** materiales, mano de obra, equipos, servicios, subcontratos y otros; unidad, IU y precio.
 5. **Historial de precios:** registra fecha, precio anterior, nuevo precio y referencia cuando se modifica el catálogo.
