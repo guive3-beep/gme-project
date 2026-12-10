@@ -488,7 +488,7 @@ drop policy if exists membership_read on public.organization_members;
 create policy membership_read on public.organization_members for select using(public.gme_is_org_member(organization_id));
 create or replace function public.gme_is_org_admin(target_org uuid)
 returns boolean language sql stable security definer set search_path=public
-as $$ select exists(select 1 from public.organization_members m where m.organization_id=target_org and m.user_id=auth.uid() and m.role in ('owner','admin')) $;
+as $$ select exists(select 1 from public.organization_members m where m.organization_id=target_org and m.user_id=auth.uid() and m.role in ('owner','admin')) $$;
 drop policy if exists membership_admin_insert on public.organization_members;
 create policy membership_admin_insert on public.organization_members for insert with check(public.gme_is_org_admin(organization_id));
 drop policy if exists membership_admin_update on public.organization_members;
