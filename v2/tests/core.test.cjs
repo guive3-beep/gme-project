@@ -71,3 +71,17 @@ test('forecast CPM estimates remaining duration from declared progress',()=>{
  assert.equal(r.projectedDuration,25);
  assert.equal(r.delayDays,10);
 });
+
+test('CPM supports SS, FF and SF links with lag',()=>{
+ const r=C.scheduleCPM([
+  {name:'A',days:5,pred:''},
+  {name:'B',days:3,pred:'A:SS+2'},
+  {name:'C',days:2,pred:'B:FF+1'},
+  {name:'D',days:2,pred:'A:SF+1'}
+ ]);
+ const by=new Map(r.activities.map(x=>[x.name,x]));
+ assert.equal(by.get('B').earlyStart,2);
+ assert.equal(by.get('C').earlyStart,4);
+ assert.equal(by.get('D').earlyStart,0);
+ assert.equal(r.duration,6);
+});
