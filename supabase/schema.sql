@@ -132,6 +132,7 @@ create table if not exists public.polynomial_formulas (
  budget_component text,
  base_month date,
  sort_order integer not null default 0,
+ work_group text not null default 'obra-principal',
  created_at timestamptz not null default now(),
  unique(project_id, code)
 );
@@ -159,25 +160,31 @@ returns trigger language plpgsql as $$
 declare
  target_formula uuid;
  target_project uuid;
- monomial_count integer;
- formula_count integer;
+ target_work_group text;
+ item_count integer;
 begin
  if tg_table_name = 'polynomial_monomials' then
-   target_formula := coalesce(new.formula_id, old.formula_id);
-   select count(*) into monomial_count from public.polynomial_monomials
-    where formula_id = target_formula and (tg_op = 'INSERT' or id <> old.id);
-   if tg_op = 'INSERT' and monomial_count >= 8 then
+   target_formula := new.formula_id;
+   select count(*) into item_count from public.polynomial_monomials
+    where formula_id = target_formula;
+   if item_count >= 8 then
      raise exception 'Una fórmula polinómica no puede exceder 8 monomios';
    end if;
  else
-   target_project := coalesce(new.project_id, old.project_id);
-   select count(*) into formula_count from public.polynomial_formulas
-    where project_id = target_project and (tg_op = 'INSERT' or id <> old.id);
-   if tg_op = 'INSERT' and formula_count >= 4 then
-     raise exception 'Una obra no puede exceder 4 fórmulas polinómicas en esta configuración';
+   target_project := new.project_id;
+   target_work_group := coalesce(new.work_group, 'obra-principal');
+   select count(*) into item_count from public.polynomial_formulas
+    where project_id = target_project;
+   if item_count >= 8 then
+     raise exception 'Un contrato no puede exceder 8 fórmulas en esta configuración';
+   end if;
+   select count(*) into item_count from public.polynomial_formulas
+    where project_id = target_project and work_group = target_work_group;
+   if item_count >= 4 then
+     raise exception 'Una obra no puede exceder 4 fórmulas polinómicas';
    end if;
  end if;
- return coalesce(new,old);
+ return new;
 end $$;
 drop trigger if exists polynomial_monomials_limit on public.polynomial_monomials;
 create trigger polynomial_monomials_limit before insert on public.polynomial_monomials
