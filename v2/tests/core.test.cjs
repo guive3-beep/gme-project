@@ -26,3 +26,18 @@ test('CPM detects dependencies, float and cycles',()=>{
  assert.equal(r.activities.find(x=>x.name==='C').critical,true);
  assert.throws(()=>C.scheduleCPM([{name:'A',days:1,pred:'B'},{name:'B',days:1,pred:'A'}]),/ciclo/i);
 });
+
+test('budget hierarchy requires valid parent types and detects cycles',()=>{
+ const valid=C.validateBudget([
+  {id:'c',code:'01',name:'Título',kind:'chapter',parentId:null},
+  {id:'s',code:'01.01',name:'Subtítulo',kind:'subchapter',parentId:'c'},
+  {id:'i',code:'01.01.01',name:'Partida',kind:'item',parentId:'s',unit:'m',qty:1,price:2}
+ ]);
+ assert.equal(valid.valid,true);
+ const cycle=C.validateBudget([
+  {id:'c',code:'01',name:'Título',kind:'chapter',parentId:'s'},
+  {id:'s',code:'01.01',name:'Subtítulo',kind:'subchapter',parentId:'c'}
+ ]);
+ assert.equal(cycle.valid,false);
+ assert.ok(cycle.errors.some(x=>x.includes('circular')));
+});
