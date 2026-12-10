@@ -41,6 +41,7 @@ test('all local application modules render with seeded data and no Supabase conn
  context.switchProject(createdId);
  assert.equal(JSON.parse(storage.get('gme-v2-local')).project.code,'TEST-002');
  context.switchProject('P001');
+ context.show('budget');
  context.itemModal('item');
  document.getElementById('kind').value='item';
  document.getElementById('parentId').value='i1';
