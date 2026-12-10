@@ -62,3 +62,12 @@ Nunca incluyas una clave `service_role` en el frontend. Usa únicamente la clave
 Esta versión es un prototipo funcional inicial, no un reemplazo certificado de S10 o Microsoft Project. El APU permite una descomposición básica por recursos y calcula el PU como suma de coeficiente × precio; todavía requiere incorporar rendimientos por cuadrilla, leyes sociales, cargas, desperdicios, transporte, equipos auxiliares y reglas de cálculo específicas. La fórmula polinómica de esta iteración requiere ingreso manual de coeficientes e índices oficiales; todavía no genera automáticamente los coeficientes desde la incidencia del presupuesto ni importa la serie mensual del INEI. La validación no sustituye la revisión de la fórmula aprobada ni del marco normativo aplicable. Los clasificadores del presupuesto analítico son referenciales y deben adecuarse al proyecto y entidad. El CPM considera dependencias FS y duraciones simplificadas; aún no gestiona calendarios, restricciones, adelantos/retrasos ni todos los tipos de vínculo. La proyección lineal no sustituye una reprogramación de ruta crítica. Las valorizaciones aún no calculan reajustes, amortizaciones, retenciones, deductivos ni reglas contractuales.
 
 Antes de utilizarlo en expedientes, licitaciones o valorizaciones oficiales, validar los motores de cálculo y formatos aplicables al contrato y normativa vigente.
+
+
+## Nueva interfaz GME Project V2
+
+Se incorporó una nueva interfaz de trabajo en [`/v2/`](./v2/index.html), separada del prototipo anterior. Incluye presupuesto jerárquico, catálogo de insumos por tipo, APU por recursos, hoja de metrados, programación Gantt simplificada, registro de valorizaciones, curva S ilustrativa, presupuesto analítico, composición preliminar de fórmula polinómica y exportación CSV/JSON.
+
+**Estado técnico:** esta interfaz usa `localStorage` del navegador y datos de demostración; todavía no tiene autenticación ni conexión a Supabase. El cronograma no calcula CPM completo; la curva S es ilustrativa y no permite sustentar retrasos contractuales. Los códigos IU y los componentes de fórmula requieren validación con fuentes oficiales y el expediente aplicable. El esquema SQL v2 permanece pendiente de pruebas en una instancia de desarrollo Supabase independiente.
+
+Para abrir la interfaz desde GitHub Pages, una vez que esta rama esté publicada: `https://guive3-beep.github.io/gme-project/v2/`.
