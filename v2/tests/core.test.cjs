@@ -41,3 +41,26 @@ test('budget hierarchy requires valid parent types and detects cycles',()=>{
  assert.equal(cycle.valid,false);
  assert.ok(cycle.errors.some(x=>x.includes('circular')));
 });
+
+test('APU price snapshots are not changed by catalog price updates',()=>{
+ const line={rid:'cement',factor:2,unitPriceSnapshot:31,descriptionSnapshot:'Cemento',typeSnapshot:'Materiales',unitSnapshot:'bolsa'};
+ const r=C.calcApu([line],[{id:'cement',name:'Cemento actualizado',type:'Materiales',unit:'bolsa',price:40}]);
+ assert.equal(r.cost,62);
+ assert.equal(r.details[0].unitPrice,31);
+ assert.equal(r.details[0].snapshot,true);
+});
+test('polynomial K factor uses entered base and current indices',()=>{
+ const r=C.calcPolynomial([{name:'MO',coef:.4,iu:'47-01',baseIndex:100,currentIndex:110},{name:'MAT',coef:.6,iu:'21-01',baseIndex:200,currentIndex:220}]);
+ assert.equal(r.calculable,true);
+ assert.equal(r.factor,1.1);
+ assert.equal(r.adjustment,.1);
+});
+test('polynomial rejects malformed IU format',()=>{
+ const r=C.validatePolynomial([{name:'MO',coef:1,iu:'invalid'}]);
+ assert.equal(r.valid,false);
+ assert.ok(r.errors.some(x=>x.includes('Formato de IU')));
+});
+test('monthly valuation cumulative quantities can be summed deterministically',()=>{
+ const r=C.cumulativeValuations([{date:'2026-02-01',amount:25},{date:'2026-01-01',amount:10}]);
+ assert.equal(r[1].cumulative,35);
+});
