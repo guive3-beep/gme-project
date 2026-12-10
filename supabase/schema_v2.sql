@@ -650,8 +650,7 @@ create trigger budget_tree_parent_guard before insert or update of parent_id,sub
 -- pertenezcan al mismo ámbito lógico (organización, presupuesto o proyecto).
 create or replace function public.gme_guard_item_component_scope()
 returns trigger language plpgsql set search_path=public
-as $
-declare owner_org uuid; ref_org uuid;
+as $$1declare owner_org uuid; ref_org uuid;
 begin
  select organization_id into owner_org from public.item_catalog where id=new.item_id;
  if owner_org is null then raise exception 'Partida de catálogo inexistente'; end if;
@@ -664,15 +663,14 @@ begin
   if ref_org is distinct from owner_org then raise exception 'La subpartida debe pertenecer a la misma organización'; end if;
  end if;
  return new;
-end $;
+end $$1
 drop trigger if exists item_component_scope_guard on public.item_catalog_components;
 create trigger item_component_scope_guard before insert or update on public.item_catalog_components
 for each row execute function public.gme_guard_item_component_scope();
 
 create or replace function public.gme_guard_budget_item_scope()
 returns trigger language plpgsql set search_path=public
-as $
-declare budget_org uuid; catalog_org uuid;
+as $$1declare budget_org uuid; catalog_org uuid;
 begin
  select p.organization_id into budget_org from public.project_budgets b join public.projects p on p.id=b.project_id where b.id=new.budget_id;
  if budget_org is null then raise exception 'Presupuesto inexistente'; end if;
@@ -681,15 +679,14 @@ begin
   if catalog_org is distinct from budget_org then raise exception 'La partida de catálogo pertenece a otra organización'; end if;
  end if;
  return new;
-end $;
+end $$1
 drop trigger if exists budget_item_scope_guard on public.budget_items;
 create trigger budget_item_scope_guard before insert or update on public.budget_items
 for each row execute function public.gme_guard_budget_item_scope();
 
 create or replace function public.gme_guard_budget_apu_scope()
 returns trigger language plpgsql set search_path=public
-as $
-declare parent_budget uuid; parent_org uuid; ref_org uuid; parent_catalog uuid; component_item uuid; sub_budget uuid;
+as $$1declare parent_budget uuid; parent_org uuid; ref_org uuid; parent_catalog uuid; component_item uuid; sub_budget uuid;
 begin
  select b.id,p.organization_id,i.catalog_item_id into parent_budget,parent_org,parent_catalog
  from public.budget_items i join public.project_budgets b on b.id=i.budget_id join public.projects p on p.id=b.project_id
@@ -710,15 +707,14 @@ begin
   end if;
  end if;
  return new;
-end $;
+end $$1
 drop trigger if exists budget_apu_scope_guard on public.budget_item_apu;
 create trigger budget_apu_scope_guard before insert or update on public.budget_item_apu
 for each row execute function public.gme_guard_budget_apu_scope();
 
 create or replace function public.gme_guard_budget_tree_scope()
 returns trigger language plpgsql set search_path=public
-as $
-declare tree_budget uuid; item_budget uuid;
+as $$1declare tree_budget uuid; item_budget uuid;
 begin
  select budget_id into tree_budget from public.subbudgets where id=new.subbudget_id;
  if tree_budget is null then raise exception 'Subpresupuesto inexistente'; end if;
@@ -727,15 +723,14 @@ begin
   if item_budget is distinct from tree_budget then raise exception 'La partida debe pertenecer al mismo presupuesto del árbol'; end if;
  end if;
  return new;
-end $;
+end $$1
 drop trigger if exists budget_tree_scope_guard on public.budget_tree;
 create trigger budget_tree_scope_guard before insert or update on public.budget_tree
 for each row execute function public.gme_guard_budget_tree_scope();
 
 create or replace function public.gme_guard_valuation_detail_scope()
 returns trigger language plpgsql set search_path=public
-as $
-declare valuation_budget uuid; item_budget uuid;
+as $$1declare valuation_budget uuid; item_budget uuid;
 begin
  select budget_id into valuation_budget from public.valuations where id=new.valuation_id;
  select budget_id into item_budget from public.budget_items where id=new.budget_item_id;
@@ -743,15 +738,14 @@ begin
   raise exception 'El detalle de valorización debe usar una partida del mismo presupuesto';
  end if;
  return new;
-end $;
+end $$1
 drop trigger if exists valuation_detail_scope_guard on public.valuation_details;
 create trigger valuation_detail_scope_guard before insert or update on public.valuation_details
 for each row execute function public.gme_guard_valuation_detail_scope();
 
 create or replace function public.gme_guard_task_dependency_scope()
 returns trigger language plpgsql set search_path=public
-as $
-declare pred_project uuid; succ_project uuid;
+as $$1declare pred_project uuid; succ_project uuid;
 begin
  select project_id into pred_project from public.schedule_tasks where id=new.predecessor_id;
  select project_id into succ_project from public.schedule_tasks where id=new.successor_id;
@@ -759,7 +753,7 @@ begin
   raise exception 'Las actividades relacionadas deben pertenecer al mismo proyecto';
  end if;
  return new;
-end $;
+end $$1
 drop trigger if exists task_dependency_scope_guard on public.task_dependencies;
 create trigger task_dependency_scope_guard before insert or update on public.task_dependencies
 for each row execute function public.gme_guard_task_dependency_scope();
