@@ -8,7 +8,15 @@ const round=(v,d=2)=>{const p=10**d;return Math.round((num(v)*p)+Number.EPSILON)
 const sum=(xs,fn)=>xs.reduce((a,x)=>a+fn(x),0);
 function validateBudget(items){
  const errors=[],codes=new Set(),ids=new Set();
+ const byId=new Map(items.map(x=>[x.id,x]));
  for(const x of items){
+  if(x.kind==='chapter' && x.parentId)errors.push('Un título no puede tener elemento superior: '+x.code);
+  if(x.kind!=='chapter'){
+   const parent=byId.get(x.parentId);
+   if(!parent)errors.push('Falta elemento superior para '+x.code);
+   else if(x.kind==='subchapter' && parent.kind!=='chapter')errors.push('Un subtítulo debe depender de un título: '+x.code);
+   else if(x.kind==='item' && !['chapter','subchapter'].includes(parent.kind))errors.push('Una partida debe depender de un título o subtítulo: '+x.code);
+  }
   if(!x.id)errors.push('Existe una fila sin identificador');
   if(ids.has(x.id))errors.push('Identificador duplicado: '+x.id);ids.add(x.id);
   if(!String(x.code||'').trim())errors.push('Fila sin código: '+(x.name||x.id));
