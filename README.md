@@ -7,7 +7,10 @@ Sistema web de ingeniería y gestión de obras para GME Constructores.
 Incluye una interfaz funcional de demostración con:
 - Gestión de proyectos.
 - Hoja de metrados con cálculo dimensional.
-- Presupuesto y partidas.
+- Presupuesto y partidas vinculables a la hoja de metrados.
+- Catálogo de recursos (materiales, mano de obra, equipos y servicios).
+- APU inicial por partida: coeficiente de consumo × precio del recurso, con cálculo automático del precio unitario.
+- Presupuesto analítico calculado desde los recursos incorporados a los APU.
 - Parámetros económicos.
 - Presupuesto analítico referencial.
 - Programación Gantt con cálculo CPM básico (relaciones FS).
@@ -46,6 +49,6 @@ Nunca incluyas una clave `service_role` en el frontend. Usa únicamente la clave
 
 ## Alcance y limitaciones importantes
 
-Esta versión es un prototipo funcional inicial, no un reemplazo certificado de S10 o Microsoft Project. Los cálculos de presupuesto son directos; el APU aún no descompone recursos para calcular el PU. El presupuesto analítico es una distribución referencial y requiere configuración de clasificadores. El CPM considera dependencias FS y duraciones simplificadas; aún no gestiona calendarios, restricciones, adelantos/retrasos ni todos los tipos de vínculo. La proyección lineal no sustituye una reprogramación de ruta crítica. Las valorizaciones aún no calculan reajustes, amortizaciones, retenciones, deductivos ni reglas contractuales.
+Esta versión es un prototipo funcional inicial, no un reemplazo certificado de S10 o Microsoft Project. El APU permite una descomposición básica por recursos y calcula el PU como suma de coeficiente × precio; todavía requiere incorporar rendimientos por cuadrilla, leyes sociales, cargas, desperdicios, transporte, equipos auxiliares y reglas de cálculo específicas. Los clasificadores del presupuesto analítico son referenciales y deben adecuarse al proyecto y entidad. El CPM considera dependencias FS y duraciones simplificadas; aún no gestiona calendarios, restricciones, adelantos/retrasos ni todos los tipos de vínculo. La proyección lineal no sustituye una reprogramación de ruta crítica. Las valorizaciones aún no calculan reajustes, amortizaciones, retenciones, deductivos ni reglas contractuales.
 
 Antes de utilizarlo en expedientes, licitaciones o valorizaciones oficiales, validar los motores de cálculo y formatos aplicables al contrato y normativa vigente.
