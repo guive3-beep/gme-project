@@ -8,7 +8,9 @@ Incluye una interfaz funcional de demostración con:
 - Gestión de proyectos.
 - Hoja de metrados con cálculo dimensional.
 - Presupuesto y partidas vinculables a la hoja de metrados.
-- Catálogo de recursos (materiales, mano de obra, equipos y servicios).
+- Catálogo de insumos clasificado por tipo, familia/subtipo, código interno GME y código de Índice Unificado (IU) del INEI.
+- Módulo inicial de fórmula polinómica: monomios, coeficientes, códigos IU, índices base y del mes, validaciones estructurales y cálculo del factor K.
+- Esquema Supabase para múltiples fórmulas por proyecto, agrupadas por obra, y hasta ocho monomios por fórmula.
 - APU inicial por partida: coeficiente de consumo × precio del recurso, con cálculo automático del precio unitario.
 - Presupuesto analítico calculado desde los recursos incorporados a los APU.
 - Parámetros económicos.
@@ -49,6 +51,6 @@ Nunca incluyas una clave `service_role` en el frontend. Usa únicamente la clave
 
 ## Alcance y limitaciones importantes
 
-Esta versión es un prototipo funcional inicial, no un reemplazo certificado de S10 o Microsoft Project. El APU permite una descomposición básica por recursos y calcula el PU como suma de coeficiente × precio; todavía requiere incorporar rendimientos por cuadrilla, leyes sociales, cargas, desperdicios, transporte, equipos auxiliares y reglas de cálculo específicas. Los clasificadores del presupuesto analítico son referenciales y deben adecuarse al proyecto y entidad. El CPM considera dependencias FS y duraciones simplificadas; aún no gestiona calendarios, restricciones, adelantos/retrasos ni todos los tipos de vínculo. La proyección lineal no sustituye una reprogramación de ruta crítica. Las valorizaciones aún no calculan reajustes, amortizaciones, retenciones, deductivos ni reglas contractuales.
+Esta versión es un prototipo funcional inicial, no un reemplazo certificado de S10 o Microsoft Project. El APU permite una descomposición básica por recursos y calcula el PU como suma de coeficiente × precio; todavía requiere incorporar rendimientos por cuadrilla, leyes sociales, cargas, desperdicios, transporte, equipos auxiliares y reglas de cálculo específicas. La fórmula polinómica de esta iteración requiere ingreso manual de coeficientes e índices oficiales; todavía no genera automáticamente los coeficientes desde la incidencia del presupuesto ni importa la serie mensual del INEI. La validación no sustituye la revisión de la fórmula aprobada ni del marco normativo aplicable. Los clasificadores del presupuesto analítico son referenciales y deben adecuarse al proyecto y entidad. El CPM considera dependencias FS y duraciones simplificadas; aún no gestiona calendarios, restricciones, adelantos/retrasos ni todos los tipos de vínculo. La proyección lineal no sustituye una reprogramación de ruta crítica. Las valorizaciones aún no calculan reajustes, amortizaciones, retenciones, deductivos ni reglas contractuales.
 
 Antes de utilizarlo en expedientes, licitaciones o valorizaciones oficiales, validar los motores de cálculo y formatos aplicables al contrato y normativa vigente.
