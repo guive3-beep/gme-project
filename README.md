@@ -71,3 +71,25 @@ Se incorporó una nueva interfaz de trabajo en [`/v2/`](./v2/index.html), separa
 **Estado técnico:** esta interfaz usa `localStorage` del navegador y datos de demostración; todavía no tiene autenticación ni conexión a Supabase. El cronograma no calcula CPM completo; la curva S es ilustrativa y no permite sustentar retrasos contractuales. Los códigos IU y los componentes de fórmula requieren validación con fuentes oficiales y el expediente aplicable. El esquema SQL v2 permanece pendiente de pruebas en una instancia de desarrollo Supabase independiente.
 
 Para abrir la interfaz desde GitHub Pages, una vez que esta rama esté publicada: `https://guive3-beep.github.io/gme-project/v2/`.
+
+
+## Avance de reestructuración V2 (rama `restructure/s10-inspired-core`)
+
+Se incorporaron los siguientes componentes adicionales:
+- Motor de dominio independiente para cálculo de presupuesto, descomposición APU, validación estructural de fórmula polinómica y programación CPM con precedencias FS.
+- Validaciones de códigos/partidas, detección de recursos inexistentes en APU y protección contra eliminación de recursos que están siendo utilizados.
+- Adaptador opcional Supabase v2 para guardar URL y clave pública, probar conexión, autenticarse, crear una organización mediante RPC y consultar organizaciones.
+- Políticas RLS diferenciadas para lectura de miembros y escritura de roles distintos de `viewer`.
+- Triggers SQL para impedir referencias cruzadas entre organizaciones, presupuestos y proyectos en componentes de catálogo, partidas, APU, árbol, valorizaciones y dependencias.
+- Pruebas de regresión del motor en `v2/tests/core.test.cjs`.
+
+### Qué está comprobado y qué falta
+
+- Los archivos JavaScript de V2 fueron analizados sintácticamente en el entorno de trabajo y se ejecutaron comprobaciones funcionales del motor de cálculo con casos controlados.
+- El esquema SQL fue revisado estáticamente para corregir delimitadores de funciones y políticas; **no se ha ejecutado en PostgreSQL/Supabase**. Los triggers y políticas requieren pruebas de integración y revisión de seguridad antes de producción.
+- La autenticación y el alta/consulta de organizaciones están preparadas en el conector, pero necesitan la URL y clave pública de un proyecto Supabase exclusivo de GME.
+- Los datos de presupuesto, APU, metrados, programación y valorizaciones todavía no se sincronizan con Supabase; continúan en `localStorage`.
+- El árbol de presupuesto, las revisiones versionadas, APU congelados, valorizaciones detalladas, pie de presupuesto, fórmula polinómica con índices oficiales y reportes completos aún requieren integración de extremo a extremo.
+- La programación de la interfaz calcula CPM básico para relaciones FS y días corridos. No incorpora calendarios, restricciones ni todos los vínculos de precedencia.
+
+No cargar este esquema en producción ni usar los resultados de demostración como sustento de expediente, licitación, valorización o reajuste contractual sin las pruebas y validaciones correspondientes.
