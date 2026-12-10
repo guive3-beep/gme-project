@@ -24,6 +24,7 @@ Esto significa que los datos quedan en el navegador y perfil del equipo donde se
 13. **Curva S:** curva programada ponderada por el valor de las partidas vinculadas a actividades y curva real a partir de valorizaciones registradas.
 14. **Presupuesto analítico:** agrupación por tipo de recurso y monto de partidas sin APU descompuesto.
 15. **Fórmula polinómica:** validación aritmética de coeficientes y formato IU; cálculo K solo para monomios con un IU y valores base/actual ingresados.
+16. **Proyección de retraso:** estimación CPM basada en avance real declarado, precedencias FS y ritmo lineal; permite ingresar un costo indirecto diario para estimar impacto económico por extensión.
 16. **Versiones del presupuesto:** instantáneas locales y restauración con copia de seguridad previa.
 17. **Importación y exportación:** CSV para presupuesto jerárquico, insumos, historial de precios, APU, analítico, metrados, valorizaciones y programación; JSON para respaldo integral.
 
