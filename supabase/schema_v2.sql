@@ -514,7 +514,7 @@ begin
    if t='project_budgets' then project_expr := 'project_id';
    elsif t in ('subbudgets','budget_tree','budget_items','budget_item_apu','overhead_groups','budget_footer_lines','takeoff_sheets','polynomial_formulas','valuations','budget_revisions') then
      project_expr := case t
-       when 'subbudgets' then '(select b.project_id from public.project_budgets b join public.subbudgets s on s.budget_id=b.id where s.id=id)'
+       when 'subbudgets' then '(select b.project_id from public.project_budgets b join public.subbudgets s on s.budget_id=b.id where s.id=subbudgets.id)'
        when 'budget_tree' then '(select b.project_id from public.subbudgets s join public.project_budgets b on b.id=s.budget_id where s.id=subbudget_id)'
        when 'budget_items' then '(select project_id from public.project_budgets where id=budget_id)'
        when 'budget_item_apu' then '(select b.project_id from public.budget_items i join public.project_budgets b on b.id=i.budget_id where i.id=budget_item_id)'
@@ -548,6 +548,44 @@ drop policy if exists transfers_member_all on public.data_transfers;
 create policy transfers_member_all on public.data_transfers for all using(public.gme_is_org_member(organization_id)) with check(public.gme_is_org_member(organization_id));
 drop policy if exists audit_member_read on public.audit_log;
 create policy audit_member_read on public.audit_log for select using(public.gme_is_org_member(organization_id));
+
+-- Alta inicial de organización: el usuario autenticado crea la organización
+-- y queda asignado como owner en una única transacción.
+create or replace function public.gme_create_organization(org_name text, org_tax_id text default null)
+returns uuid language plpgsql security definer set search_path=public
+as $
+declare new_org uuid;
+begin
+ if auth.uid() is null then raise exception 'Se requiere autenticación'; end if;
+ if nullif(trim(org_name),'') is null then raise exception 'El nombre de la organización es obligatorio'; end if;
+ insert into public.organizations(name,tax_id) values(trim(org_name),nullif(trim(org_tax_id),'')) returning id into new_org;
+ insert into public.organization_members(organization_id,user_id,role) values(new_org,auth.uid(),'owner');
+ return new_org;
+end $;
+revoke all on function public.gme_create_organization(text,text) from public;
+grant execute on function public.gme_create_organization(text,text) to authenticated;
+
+-- Un ítem presupuestal solo puede aparecer una vez en el árbol de su versión.
+create unique index if not exists budget_tree_item_once_uq
+ on public.budget_tree(budget_item_id) where budget_item_id is not null;
+
+-- Impide enlazar nodos padre de otro subpresupuesto.
+create or replace function public.gme_validate_budget_tree_parent()
+returns trigger language plpgsql set search_path=public
+as $
+declare parent_subbudget uuid;
+begin
+ if new.parent_id is not null then
+   select subbudget_id into parent_subbudget from public.budget_tree where id=new.parent_id;
+   if parent_subbudget is null or parent_subbudget<>new.subbudget_id then
+     raise exception 'El nodo padre debe pertenecer al mismo subpresupuesto';
+   end if;
+ end if;
+ return new;
+end $;
+drop trigger if exists budget_tree_parent_guard on public.budget_tree;
+create trigger budget_tree_parent_guard before insert or update of parent_id,subbudget_id
+ on public.budget_tree for each row execute function public.gme_validate_budget_tree_parent();
 
 commit;
 
