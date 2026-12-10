@@ -99,3 +99,12 @@ La hoja de presupuesto V2 ahora conserva relaciones padre-hijo entre títulos, s
 
 
 Guía de despliegue y seguridad de Supabase V2: [supabase/DEPLOYMENT_V2.md](./supabase/DEPLOYMENT_V2.md).
+
+
+## V2 — operación local sin Supabase
+
+La rama `restructure/s10-inspired-core` ahora desarrolla una aplicación de trabajo local sin exigir conexión a Supabase. Incluye administración de varios proyectos locales, subpresupuestos, catálogo de unidades, catálogo de partidas, historial de precios, APU con precios congelados, plantillas APU, metrados, programación CPM básica con partidas asignadas, valorización por partida y periodo, curva S derivada de programación/valorizaciones, fórmula K con índices ingresados, versiones del presupuesto e importación/exportación CSV y JSON.
+
+Los datos se conservan en el navegador mediante `localStorage`; no se sincronizan entre equipos o usuarios. Los alcances, límites y procedimientos están descritos en [docs/OPERACION_LOCAL_V2.md](./docs/OPERACION_LOCAL_V2.md). El conector Supabase permanece opcional y no se requiere configurar ni conectar un proyecto para utilizar los módulos locales.
+
+La automatización de GitHub Actions ejecuta pruebas del motor y pruebas de humo para el renderizado de los módulos locales. Consultar el último commit de la rama para conocer el resultado vigente. La V2 sigue en rama de desarrollo y no reemplaza aún la aplicación de `main` ni la versión publicada en Pages.
