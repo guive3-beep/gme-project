@@ -100,8 +100,33 @@ function scheduleCPM(tasks){
  for(const row of ordered){const succ=successors.get(row.name);row.lateFinish=succ.length?Math.min(...succ.map(n=>result.get(n).lateStart)):projectDuration;row.lateStart=row.lateFinish-row.duration;row.totalFloat=row.lateStart-row.earlyStart;row.critical=Math.abs(row.totalFloat)<1e-8}
  return {duration:projectDuration,activities:[...result.values()]};
 }
+function forecastCPM(tasks,asOfDay){
+ const base=scheduleCPM(tasks),byName=new Map(tasks.map(t=>[t.name,t])),baseByName=new Map(base.activities.map(a=>[a.name,a])),state=new Map(),forecast=new Map();
+ function visit(t){
+  if(state.get(t.name)===1)throw new Error('Ciclo en proyección de plazo');
+  if(state.get(t.name)===2)return forecast.get(t.name);
+  state.set(t.name,1);
+  const planned=baseByName.get(t.name),preds=planned.predecessors.map(n=>visit(byName.get(n)));
+  const predecessorFinish=preds.length?Math.max(...preds.map(x=>x.forecastFinish)):0;
+  const start=Math.max(planned.earlyStart,predecessorFinish);
+  const progress=Math.max(0,Math.min(100,num(t.progress??0,'Avance de actividad')));
+  let remaining=0,finish;
+  if(progress>=100){finish=Math.max(planned.earlyFinish,predecessorFinish)}
+  else if(asOfDay<=start){remaining=planned.duration;finish=start+remaining}
+  else if(progress<=0){remaining=planned.duration;finish=Math.max(asOfDay,predecessorFinish)+remaining}
+  else{
+   const elapsed=Math.max(1,asOfDay-planned.earlyStart),rate=progress/elapsed;
+   remaining=(100-progress)/rate;finish=Math.max(asOfDay,predecessorFinish)+remaining;
+  }
+  const row={name:t.name,plannedStart:planned.earlyStart,plannedFinish:planned.earlyFinish,progress,forecastStart:finish-remaining,forecastFinish:finish,remainingDays:remaining,delayDays:Math.max(0,finish-planned.earlyFinish)};
+  state.set(t.name,2);forecast.set(t.name,row);return row;
+ }
+ tasks.forEach(visit);
+ const rows=[...forecast.values()],projectedDuration=Math.max(0,...rows.map(x=>x.forecastFinish));
+ return {plannedDuration:base.duration,projectedDuration,delayDays:Math.max(0,projectedDuration-base.duration),activities:rows};
+}
 function cumulativeValuations(vals){
  let acc=0;return vals.slice().sort((a,b)=>String(a.date).localeCompare(String(b.date))).map(v=>{acc+=num(v.amount,'Valorización');return {...v,cumulative:round(acc),percent:0}});
 }
-root.GMECore=Object.freeze({round,validateBudget,calcBudget,calcApu,validatePolynomial,calcPolynomial,scheduleCPM,cumulativeValuations});
+root.GMECore=Object.freeze({round,validateBudget,calcBudget,calcApu,validatePolynomial,calcPolynomial,scheduleCPM,forecastCPM,cumulativeValuations});
 })(window);
