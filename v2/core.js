@@ -59,7 +59,7 @@ function validatePolynomial(monomials){
   if(!Number.isFinite(Number(m.coef))||Number(m.coef)<0.05)errors.push('Coeficiente menor que 0.05 o no válido en monomio '+(i+1));
   const iu=String(m.iu||'').split(',').map(x=>x.trim()).filter(Boolean);
   if(!iu.length)errors.push('Falta IU en monomio '+(i+1));
-  if(iu.some(code=>!/^\\d{2}(?:-\\d+)?$/.test(code)))errors.push('Formato de IU no válido en monomio '+(i+1));
+  if(iu.some(code=>!/^\d{2}(?:-\d+)?$/.test(code)))errors.push('Formato de IU no válido en monomio '+(i+1));
   if(iu.length>3)errors.push('Más de tres IU en monomio '+(i+1));
  });
  const coefficientSum=sum(monomials,m=>Number(m.coef)||0);
