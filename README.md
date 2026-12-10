@@ -96,3 +96,6 @@ No cargar este esquema en producción ni usar los resultados de demostración co
 
 
 La hoja de presupuesto V2 ahora conserva relaciones padre-hijo entre títulos, subtítulos y partidas en los datos locales, representa el árbol recursivamente, limita el movimiento a elementos hermanos y elimina descendientes junto con su elemento superior. Se añadió validación de tipos de padre y detección de ciclos. Las pruebas automatizadas se ejecutan mediante el workflow `.github/workflows/v2-tests.yml` en GitHub Actions cuando se active para la rama.
+
+
+Guía de despliegue y seguridad de Supabase V2: [supabase/DEPLOYMENT_V2.md](./supabase/DEPLOYMENT_V2.md).
