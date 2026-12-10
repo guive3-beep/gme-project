@@ -2,6 +2,14 @@
 
 Sistema web de ingeniería y gestión de obras para GME Constructores.
 
+## Estado del proyecto
+
+La versión publicada inicialmente es un prototipo. Se inició una reestructuración v2 en la rama `restructure/s10-inspired-core` para separar catálogos maestros, instancias de presupuesto, APU congelados por versión, subpresupuestos, jerarquía de partidas, procesamiento, control multiempresa y trazabilidad.
+
+- Diseño de datos: `supabase/schema_v2.sql`.
+- Arquitectura funcional: `docs/ARQUITECTURA_V2.md`.
+- La rama v2 todavía no está desplegada en GitHub Pages y su SQL aún requiere pruebas en una instancia Supabase de desarrollo.
+
 ## Primera versión (0.1.0)
 
 Incluye una interfaz funcional de demostración con:
