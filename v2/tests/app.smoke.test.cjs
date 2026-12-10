@@ -24,6 +24,7 @@ test('all local application modules render with seeded data and no Supabase conn
   assert.ok(html.length>20,view+' renders visible content');
   assert.ok(!html.includes('undefined'),view+' has no undefined text');
  }
+ assert.deepEqual(context.GMEDB.config(),{url:'https://tjjvbtavaypxrgrkxsxx.supabase.co',anonKey:'sb_publishable_xAQKWJftYshonYoT4iRtsw_nd6hfkOg'});
  assert.ok(storage.has('gme-v2-local'));
  assert.ok(storage.has('gme-v2-project-vault'));
  context.newProjectModal();
