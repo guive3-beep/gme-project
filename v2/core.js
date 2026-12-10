@@ -36,9 +36,17 @@ function calcBudget(data){
  const direct=sum(items,x=>num(x.qty,'Metrado')*num(x.price,'Precio unitario'));
  const gg=direct*num(data.gg||0,'Gastos generales')/100;
  const util=direct*num(data.util||0,'Utilidad')/100;
- const subtotal=direct+gg+util;
+ const baseSubtotal=direct+gg+util;
+ const extraLines=(data.footerLines||[]).map(line=>{
+  const value=num(line.value||0,'Valor de pie'),base=line.base==='subtotal'?baseSubtotal:direct;
+  const amount=line.mode==='percent'?base*value/100:value;
+  return {id:line.id,name:String(line.name||'Otros costos'),mode:line.mode==='percent'?'percent':'fixed',base:line.base==='subtotal'?'subtotal':'direct',value,amount:round(amount)};
+ });
+ const extras=sum(extraLines,x=>x.amount),subtotal=baseSubtotal+extras;
  const igv=subtotal*num(data.igv||0,'IGV')/100;
- return {direct:round(direct),gg:round(gg),utility:round(util),subtotal:round(subtotal),igv:round(igv),total:round(subtotal+igv)};
+ const result={direct:round(direct),gg:round(gg),utility:round(util),subtotal:round(subtotal),igv:round(igv),total:round(subtotal+igv)};
+ if(extraLines.length){result.extras=round(extras);result.extraLines=extraLines}
+ return result;
 }
 function calcApu(lines,resources){
  const byId=new Map(resources.map(r=>[r.id,r]));
