@@ -1,0 +1,51 @@
+# GME Project
+
+Sistema web de ingeniería y gestión de obras para GME Constructores.
+
+## Primera versión (0.1.0)
+
+Incluye una interfaz funcional de demostración con:
+- Gestión de proyectos.
+- Hoja de metrados con cálculo dimensional.
+- Presupuesto y partidas.
+- Parámetros económicos.
+- Presupuesto analítico referencial.
+- Programación Gantt con cálculo CPM básico (relaciones FS).
+- Cronograma valorizado referencial.
+- Registro de valorizaciones mensuales.
+- Curva S, indicadores EVM y escenario lineal de retraso.
+- Catálogo de recursos.
+- Exportación CSV y respaldo JSON.
+
+## Publicar en GitHub Pages
+
+1. En el repositorio, abre **Settings → Pages**.
+2. En **Build and deployment**, selecciona **Deploy from a branch**.
+3. Selecciona la rama **main** y la carpeta **/(root)**.
+4. Guarda y espera a que GitHub publique el sitio.
+
+URL esperada: https://guive3-beep.github.io/gme-project/
+
+## Ejecutar localmente
+
+Abre `index.html` en un navegador. No requiere compilación para esta primera versión.
+
+## Persistencia actual
+
+Los datos se guardan en el almacenamiento local del navegador. Exporta respaldos JSON. La configuración de URL y clave pública de Supabase se almacena localmente, pero la sincronización todavía no está conectada.
+
+## Supabase
+
+El esquema inicial está en `supabase/schema.sql`. Para usarlo:
+1. Crea un proyecto Supabase independiente para GME Project.
+2. Ejecuta el SQL desde Supabase → SQL Editor.
+3. Define las políticas RLS por organización y membresía antes de habilitar acceso desde el navegador.
+4. Integra el cliente Supabase y las operaciones CRUD en el frontend.
+
+Nunca incluyas una clave `service_role` en el frontend. Usa únicamente la clave pública y políticas RLS correctamente configuradas.
+
+## Alcance y limitaciones importantes
+
+Esta versión es un prototipo funcional inicial, no un reemplazo certificado de S10 o Microsoft Project. Los cálculos de presupuesto son directos; el APU aún no descompone recursos para calcular el PU. El presupuesto analítico es una distribución referencial y requiere configuración de clasificadores. El CPM considera dependencias FS y duraciones simplificadas; aún no gestiona calendarios, restricciones, adelantos/retrasos ni todos los tipos de vínculo. La proyección lineal no sustituye una reprogramación de ruta crítica. Las valorizaciones aún no calculan reajustes, amortizaciones, retenciones, deductivos ni reglas contractuales.
+
+Antes de utilizarlo en expedientes, licitaciones o valorizaciones oficiales, validar los motores de cálculo y formatos aplicables al contrato y normativa vigente.
