@@ -77,6 +77,13 @@ function calcPolynomial(monomials){
  const calculable=validation.valid&&details.length===monomials.length&&details.every(x=>x.calculable);
  return {valid:validation.valid,calculable,details,factor:calculable?round(factor,6):null,adjustment:calculable?round(factor-1,6):null,errors:validation.errors};
 }
+function parseDependencies(task){
+ if(Array.isArray(task.dependencies))return task.dependencies.map(d=>({name:String(d.predecessor||d.name||'').trim(),type:String(d.type||'FS').toUpperCase(),lag:Number(d.lag||0)})).filter(d=>d.name);
+ return String(task.pred||'').split(',').map(x=>x.trim()).filter(Boolean).map(token=>{
+  const m=token.match(/^(.*?)(?::(FS|SS|FF|SF)([+-]\d+(?:\.\d+)?)?)?$/i);
+  return {name:(m?.[1]||token).trim(),type:(m?.[2]||'FS').toUpperCase(),lag:Number(m?.[3]||0)};
+ });
+}
 function scheduleCPM(tasks){
  const ids=new Set(),byName=new Map();
  tasks.forEach((t,i)=>{if(!t.name)throw new Error('Actividad '+(i+1)+' sin nombre');if(ids.has(t.name))throw new Error('Nombre de actividad duplicado: '+t.name);ids.add(t.name);byName.set(t.name,t)});
@@ -85,19 +92,42 @@ function scheduleCPM(tasks){
   if(state.get(t.name)===1)throw new Error('Se detectó un ciclo en las precedencias');
   if(state.get(t.name)===2)return result.get(t.name);
   state.set(t.name,1);
-  const duration=Math.max(0,num(t.days,'Duración'));
-  const preds=String(t.pred||'').split(',').map(x=>x.trim()).filter(Boolean);
-  const predecessorEnds=preds.map(n=>{const p=byName.get(n);if(!p)throw new Error('Predecesora no encontrada: '+n);return visit(p).earlyFinish});
-  const es=predecessorEnds.length?Math.max(...predecessorEnds):0,ef=es+duration;
-  const row={name:t.name,duration,earlyStart:es,earlyFinish:ef,predecessors:preds};
+  const duration=Math.max(0,num(t.days,'Duración')),deps=parseDependencies(t);
+  const links=deps.map(dep=>{
+   if(!['FS','SS','FF','SF'].includes(dep.type))throw new Error('Tipo de vínculo no válido: '+dep.type);
+   const p=byName.get(dep.name);if(!p)throw new Error('Predecesora no encontrada: '+dep.name);
+   if(dep.name===t.name)throw new Error('Una actividad no puede depender de sí misma: '+t.name);
+   const predecessor=visit(p);return {...dep,predecessor};
+  });
+  const constraints=links.map(d=>{
+   if(d.type==='FS')return d.predecessor.earlyFinish+d.lag;
+   if(d.type==='SS')return d.predecessor.earlyStart+d.lag;
+   if(d.type==='FF')return d.predecessor.earlyFinish+d.lag-duration;
+   return d.predecessor.earlyStart+d.lag-duration;
+  });
+  const es=Math.max(0,...constraints),ef=es+duration;
+  const row={name:t.name,duration,earlyStart:es,earlyFinish:ef,predecessors:links.map(x=>x.name),dependencies:links.map(({name,type,lag})=>({name,type,lag}))};
   state.set(t.name,2);result.set(t.name,row);return row;
  }
  tasks.forEach(visit);
  const projectDuration=Math.max(0,...[...result.values()].map(x=>x.earlyFinish));
  const successors=new Map(tasks.map(t=>[t.name,[]]));
- tasks.forEach(t=>String(t.pred||'').split(',').map(x=>x.trim()).filter(Boolean).forEach(p=>successors.get(p).push(t.name)));
- const ordered=[...result.values()].sort((a,b)=>b.earlyStart-a.earlyStart);
- for(const row of ordered){const succ=successors.get(row.name);row.lateFinish=succ.length?Math.min(...succ.map(n=>result.get(n).lateStart)):projectDuration;row.lateStart=row.lateFinish-row.duration;row.totalFloat=row.lateStart-row.earlyStart;row.critical=Math.abs(row.totalFloat)<1e-8}
+ tasks.forEach(t=>parseDependencies(t).forEach(dep=>successors.get(dep.name)?.push({successor:t.name,type:dep.type,lag:dep.lag})));
+ const ordered=[...result.values()].reverse();
+ for(const row of ordered){
+  const links=successors.get(row.name)||[];
+  const candidates=links.map(link=>{
+   const s=result.get(link.successor),lag=link.lag||0;
+   if(link.type==='FS')return s.lateStart-lag;
+   if(link.type==='SS')return s.lateStart-lag+row.duration;
+   if(link.type==='FF')return s.lateFinish-lag;
+   return s.lateFinish-lag+row.duration;
+  });
+  row.lateFinish=candidates.length?Math.min(...candidates):projectDuration;
+  row.lateStart=row.lateFinish-row.duration;
+  row.totalFloat=row.lateStart-row.earlyStart;
+  row.critical=Math.abs(row.totalFloat)<1e-8;
+ }
  return {duration:projectDuration,activities:[...result.values()]};
 }
 function forecastCPM(tasks,asOfDay){
