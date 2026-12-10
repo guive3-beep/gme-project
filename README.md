@@ -108,3 +108,6 @@ La rama `restructure/s10-inspired-core` ahora desarrolla una aplicación de trab
 Los datos se conservan en el navegador mediante `localStorage`; no se sincronizan entre equipos o usuarios. Los alcances, límites y procedimientos están descritos en [docs/OPERACION_LOCAL_V2.md](./docs/OPERACION_LOCAL_V2.md). El conector Supabase permanece opcional y no se requiere configurar ni conectar un proyecto para utilizar los módulos locales.
 
 La automatización de GitHub Actions ejecuta pruebas del motor y pruebas de humo para el renderizado de los módulos locales. Consultar el último commit de la rama para conocer el resultado vigente. La V2 sigue en rama de desarrollo y no reemplaza aún la aplicación de `main` ni la versión publicada en Pages.
+
+
+El catálogo local también incluye títulos reutilizables; las pruebas de humo recorren el módulo y verifican operaciones de proyecto, partida y valorización sin conexión a Supabase.
