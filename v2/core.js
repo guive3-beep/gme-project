@@ -1,0 +1,86 @@
+/* GME Project V2 — motor de dominio independiente de la interfaz.
+ * No sustituye la validación normativa ni los cálculos aprobados del expediente.
+ */
+(function(root){
+'use strict';
+const num=(v,label='valor')=>{const n=Number(v);if(!Number.isFinite(n))throw new Error(label+' debe ser numérico y finito');return n};
+const round=(v,d=2)=>{const p=10**d;return Math.round((num(v)*p)+Number.EPSILON)/p};
+const sum=(xs,fn)=>xs.reduce((a,x)=>a+fn(x),0);
+function validateBudget(items){
+ const errors=[],codes=new Set(),ids=new Set();
+ for(const x of items){
+  if(!x.id)errors.push('Existe una fila sin identificador');
+  if(ids.has(x.id))errors.push('Identificador duplicado: '+x.id);ids.add(x.id);
+  if(!String(x.code||'').trim())errors.push('Fila sin código: '+(x.name||x.id));
+  if(codes.has(x.code))errors.push('Código duplicado: '+x.code);codes.add(x.code);
+  if(!String(x.name||'').trim())errors.push('Descripción vacía: '+x.code);
+  if(!['chapter','subchapter','item'].includes(x.kind))errors.push('Tipo de fila no válido: '+x.code);
+  if(x.kind==='item'){
+   if(num(x.qty,'Metrado')<0||num(x.price,'Precio unitario')<0)errors.push('Metrado o precio negativo: '+x.code);
+   if(!x.unit)errors.push('Partida sin unidad: '+x.code);
+  }
+ }
+ return {valid:errors.length===0,errors};
+}
+function calcBudget(data){
+ const items=data.items.filter(x=>x.kind==='item');
+ const direct=sum(items,x=>num(x.qty,'Metrado')*num(x.price,'Precio unitario'));
+ const gg=direct*num(data.gg||0,'Gastos generales')/100;
+ const util=direct*num(data.util||0,'Utilidad')/100;
+ const subtotal=direct+gg+util;
+ const igv=subtotal*num(data.igv||0,'IGV')/100;
+ return {direct:round(direct),gg:round(gg),utility:round(util),subtotal:round(subtotal),igv:round(igv),total:round(subtotal+igv)};
+}
+function calcApu(lines,resources){
+ const byId=new Map(resources.map(r=>[r.id,r]));
+ const details=lines.map(line=>{
+  const r=byId.get(line.rid);
+  if(!r) return {rid:line.rid,missing:true,quantity:num(line.factor,'Factor'),unitPrice:0,partial:0};
+  const q=num(line.factor,'Factor'),p=num(r.price,'Precio recurso');
+  if(q<0||p<0)throw new Error('El factor y el precio del recurso no pueden ser negativos');
+  return {rid:r.id,description:r.name,resourceType:r.type,unit:r.unit,quantity:q,unitPrice:p,partial:round(q*p,4)};
+ });
+ return {details,cost:round(sum(details,x=>x.partial),4),hasMissing:details.some(x=>x.missing)};
+}
+function validatePolynomial(monomials){
+ const errors=[];
+ if(monomials.length===0)errors.push('Agregue al menos un monomio');
+ if(monomials.length>8)errors.push('La fórmula supera ocho monomios');
+ monomials.forEach((m,i)=>{
+  if(!Number.isFinite(Number(m.coef))||Number(m.coef)<0.05)errors.push('Coeficiente menor que 0.05 o no válido en monomio '+(i+1));
+  const iu=String(m.iu||'').split(',').map(x=>x.trim()).filter(Boolean);
+  if(!iu.length)errors.push('Falta IU en monomio '+(i+1));
+  if(iu.length>3)errors.push('Más de tres IU en monomio '+(i+1));
+ });
+ const coefficientSum=sum(monomials,m=>Number(m.coef)||0);
+ if(Math.abs(coefficientSum-1)>0.0001)errors.push('La suma de coeficientes debe ser 1.0000');
+ return {valid:errors.length===0,errors,coefficientSum:round(coefficientSum,4)};
+}
+function scheduleCPM(tasks){
+ const ids=new Set(),byName=new Map();
+ tasks.forEach((t,i)=>{if(!t.name)throw new Error('Actividad '+(i+1)+' sin nombre');if(ids.has(t.name))throw new Error('Nombre de actividad duplicado: '+t.name);ids.add(t.name);byName.set(t.name,t)});
+ const state=new Map(),result=new Map();
+ function visit(t){
+  if(state.get(t.name)===1)throw new Error('Se detectó un ciclo en las precedencias');
+  if(state.get(t.name)===2)return result.get(t.name);
+  state.set(t.name,1);
+  const duration=Math.max(0,num(t.days,'Duración'));
+  const preds=String(t.pred||'').split(',').map(x=>x.trim()).filter(Boolean);
+  const predecessorEnds=preds.map(n=>{const p=byName.get(n);if(!p)throw new Error('Predecesora no encontrada: '+n);return visit(p).earlyFinish});
+  const es=predecessorEnds.length?Math.max(...predecessorEnds):0,ef=es+duration;
+  const row={name:t.name,duration,earlyStart:es,earlyFinish:ef,predecessors:preds};
+  state.set(t.name,2);result.set(t.name,row);return row;
+ }
+ tasks.forEach(visit);
+ const projectDuration=Math.max(0,...[...result.values()].map(x=>x.earlyFinish));
+ const successors=new Map(tasks.map(t=>[t.name,[]]));
+ tasks.forEach(t=>String(t.pred||'').split(',').map(x=>x.trim()).filter(Boolean).forEach(p=>successors.get(p).push(t.name)));
+ const ordered=[...result.values()].sort((a,b)=>b.earlyStart-a.earlyStart);
+ for(const row of ordered){const succ=successors.get(row.name);row.lateFinish=succ.length?Math.min(...succ.map(n=>result.get(n).lateStart)):projectDuration;row.lateStart=row.lateFinish-row.duration;row.totalFloat=row.lateStart-row.earlyStart;row.critical=Math.abs(row.totalFloat)<1e-8}
+ return {duration:projectDuration,activities:[...result.values()]};
+}
+function cumulativeValuations(vals){
+ let acc=0;return vals.slice().sort((a,b)=>String(a.date).localeCompare(String(b.date))).map(v=>{acc+=num(v.amount,'Valorización');return {...v,cumulative:round(acc),percent:0}});
+}
+root.GMECore=Object.freeze({round,validateBudget,calcBudget,calcApu,validatePolynomial,scheduleCPM,cumulativeValuations});
+})(window);
