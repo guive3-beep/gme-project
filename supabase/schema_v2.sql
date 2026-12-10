@@ -486,6 +486,12 @@ drop policy if exists org_members_manage on public.organizations;
 create policy org_members_manage on public.organizations for update using(exists(select 1 from public.organization_members m where m.organization_id=id and m.user_id=auth.uid() and m.role in ('owner','admin')));
 drop policy if exists membership_read on public.organization_members;
 create policy membership_read on public.organization_members for select using(public.gme_is_org_member(organization_id));
+create or replace function public.gme_can_edit_org(target_org uuid)
+returns boolean language sql stable security definer set search_path=public
+as $ select exists(select 1 from public.organization_members m where m.organization_id=target_org and m.user_id=auth.uid() and m.role <> 'viewer') $;
+create or replace function public.gme_can_edit_project(target_project uuid)
+returns boolean language sql stable security definer set search_path=public
+as $ select exists(select 1 from public.projects p join public.organization_members m on m.organization_id=p.organization_id where p.id=target_project and m.user_id=auth.uid() and m.role <> 'viewer') $;
 create or replace function public.gme_is_org_admin(target_org uuid)
 returns boolean language sql stable security definer set search_path=public
 as $$ select exists(select 1 from public.organization_members m where m.organization_id=target_org and m.user_id=auth.uid() and m.role in ('owner','admin')) $$;
@@ -496,26 +502,44 @@ create policy membership_admin_update on public.organization_members for update 
 drop policy if exists membership_admin_delete on public.organization_members;
 create policy membership_admin_delete on public.organization_members for delete using(public.gme_is_org_admin(organization_id));
 drop policy if exists projects_member_all on public.projects;
-create policy projects_member_all on public.projects for all using(public.gme_is_org_member(organization_id)) with check(public.gme_is_org_member(organization_id));
+drop policy if exists projects_member_read on public.projects;
+drop policy if exists projects_member_manage on public.projects;
+create policy projects_member_read on public.projects for select using(public.gme_is_org_member(organization_id));
+create policy projects_member_manage on public.projects for all using(public.gme_can_edit_org(organization_id)) with check(public.gme_can_edit_org(organization_id));
 drop policy if exists units_member_all on public.units;
 drop policy if exists units_member_read on public.units;
 drop policy if exists units_org_manage on public.units;
 create policy units_member_read on public.units for select using(organization_id is null or public.gme_is_org_member(organization_id));
-create policy units_org_manage on public.units for all using(organization_id is not null and public.gme_is_org_member(organization_id)) with check(organization_id is not null and public.gme_is_org_member(organization_id));
+create policy units_org_manage on public.units for all using(organization_id is not null and public.gme_can_edit_org(organization_id)) with check(organization_id is not null and public.gme_can_edit_org(organization_id));
 drop policy if exists resources_member_all on public.resource_catalog;
-create policy resources_member_all on public.resource_catalog for all using(public.gme_is_org_member(organization_id)) with check(public.gme_is_org_member(organization_id));
+drop policy if exists resources_member_read on public.resource_catalog;
+drop policy if exists resources_member_manage on public.resource_catalog;
+create policy resources_member_read on public.resource_catalog for select using(public.gme_is_org_member(organization_id));
+create policy resources_member_manage on public.resource_catalog for all using(public.gme_can_edit_org(organization_id)) with check(public.gme_can_edit_org(organization_id));
 drop policy if exists resource_prices_member_all on public.resource_prices;
-create policy resource_prices_member_all on public.resource_prices for all using(exists(select 1 from public.resource_catalog r where r.id=resource_id and public.gme_is_org_member(r.organization_id))) with check(exists(select 1 from public.resource_catalog r where r.id=resource_id and public.gme_is_org_member(r.organization_id)));
+drop policy if exists resource_prices_member_read on public.resource_prices;
+drop policy if exists resource_prices_member_manage on public.resource_prices;
+create policy resource_prices_member_read on public.resource_prices for select using(exists(select 1 from public.resource_catalog r where r.id=resource_id and public.gme_is_org_member(r.organization_id)));
+create policy resource_prices_member_manage on public.resource_prices for all using(exists(select 1 from public.resource_catalog r where r.id=resource_id and public.gme_can_edit_org(r.organization_id))) with check(exists(select 1 from public.resource_catalog r where r.id=resource_id and public.gme_can_edit_org(r.organization_id)));
 drop policy if exists iu_catalog_member_read on public.iu_catalog;
 create policy iu_catalog_member_read on public.iu_catalog for select using(auth.uid() is not null);
 drop policy if exists iu_indices_member_read on public.iu_indices;
 create policy iu_indices_member_read on public.iu_indices for select using(auth.uid() is not null);
 drop policy if exists title_catalog_member_all on public.title_catalog;
-create policy title_catalog_member_all on public.title_catalog for all using(public.gme_is_org_member(organization_id)) with check(public.gme_is_org_member(organization_id));
+drop policy if exists title_catalog_member_read on public.title_catalog;
+drop policy if exists title_catalog_member_manage on public.title_catalog;
+create policy title_catalog_member_read on public.title_catalog for select using(public.gme_is_org_member(organization_id));
+create policy title_catalog_member_manage on public.title_catalog for all using(public.gme_can_edit_org(organization_id)) with check(public.gme_can_edit_org(organization_id));
 drop policy if exists item_catalog_member_all on public.item_catalog;
-create policy item_catalog_member_all on public.item_catalog for all using(public.gme_is_org_member(organization_id)) with check(public.gme_is_org_member(organization_id));
+drop policy if exists item_catalog_member_read on public.item_catalog;
+drop policy if exists item_catalog_member_manage on public.item_catalog;
+create policy item_catalog_member_read on public.item_catalog for select using(public.gme_is_org_member(organization_id));
+create policy item_catalog_member_manage on public.item_catalog for all using(public.gme_can_edit_org(organization_id)) with check(public.gme_can_edit_org(organization_id));
 drop policy if exists item_components_member_all on public.item_catalog_components;
-create policy item_components_member_all on public.item_catalog_components for all using(exists(select 1 from public.item_catalog i where i.id=item_id and public.gme_is_org_member(i.organization_id))) with check(exists(select 1 from public.item_catalog i where i.id=item_id and public.gme_is_org_member(i.organization_id)));
+drop policy if exists item_components_member_read on public.item_catalog_components;
+drop policy if exists item_components_member_manage on public.item_catalog_components;
+create policy item_components_member_read on public.item_catalog_components for select using(exists(select 1 from public.item_catalog i where i.id=item_id and public.gme_is_org_member(i.organization_id)));
+create policy item_components_member_manage on public.item_catalog_components for all using(exists(select 1 from public.item_catalog i where i.id=item_id and public.gme_can_edit_org(i.organization_id))) with check(exists(select 1 from public.item_catalog i where i.id=item_id and public.gme_can_edit_org(i.organization_id)));
 
 -- Tablas que dependen de presupuesto: se valida la organización a través del proyecto.
 do $policies$
@@ -542,22 +566,43 @@ begin
    elsif t='valuation_details' then project_expr := '(select b.project_id from public.valuations v join public.project_budgets b on b.id=v.budget_id where v.id=valuation_id)';
    elsif t='valuation_adjustments' then project_expr := '(select b.project_id from public.valuations v join public.project_budgets b on b.id=v.budget_id where v.id=valuation_id)';
    end if;
-   execute format('create policy %I on public.%I for all using (public.gme_can_access_project(%s)) with check (public.gme_can_access_project(%s))',t||'_member_all',t,project_expr,project_expr);
+   execute format('drop policy if exists %I on public.%I',t||'_member_read',t);
+   execute format('drop policy if exists %I on public.%I',t||'_member_manage',t);
+   execute format('create policy %I on public.%I for select using (public.gme_can_access_project(%s))',t||'_member_read',t,project_expr);
+   execute format('create policy %I on public.%I for all using (public.gme_can_edit_project(%s)) with check (public.gme_can_edit_project(%s))',t||'_member_manage',t,project_expr,project_expr);
  end loop;
 end $policies$;
 
 drop policy if exists calendars_member_all on public.work_calendars;
-create policy calendars_member_all on public.work_calendars for all using(public.gme_can_access_project(project_id)) with check(public.gme_can_access_project(project_id));
+drop policy if exists calendars_member_read on public.work_calendars;
+drop policy if exists calendars_member_manage on public.work_calendars;
+create policy calendars_member_read on public.work_calendars for select using(public.gme_can_access_project(project_id));
+create policy calendars_member_manage on public.work_calendars for all using(public.gme_can_edit_project(project_id)) with check(public.gme_can_edit_project(project_id));
 drop policy if exists tasks_member_all on public.schedule_tasks;
-create policy tasks_member_all on public.schedule_tasks for all using(public.gme_can_access_project(project_id)) with check(public.gme_can_access_project(project_id));
+drop policy if exists tasks_member_read on public.schedule_tasks;
+drop policy if exists tasks_member_manage on public.schedule_tasks;
+create policy tasks_member_read on public.schedule_tasks for select using(public.gme_can_access_project(project_id));
+create policy tasks_member_manage on public.schedule_tasks for all using(public.gme_can_edit_project(project_id)) with check(public.gme_can_edit_project(project_id));
 drop policy if exists dependencies_member_all on public.task_dependencies;
-create policy dependencies_member_all on public.task_dependencies for all using(exists(select 1 from public.schedule_tasks t where t.id=predecessor_id and public.gme_can_access_project(t.project_id))) with check(exists(select 1 from public.schedule_tasks t where t.id=predecessor_id and public.gme_can_access_project(t.project_id)) and exists(select 1 from public.schedule_tasks t where t.id=successor_id and public.gme_can_access_project(t.project_id)));
+drop policy if exists dependencies_member_read on public.task_dependencies;
+drop policy if exists dependencies_member_manage on public.task_dependencies;
+create policy dependencies_member_read on public.task_dependencies for select using(exists(select 1 from public.schedule_tasks t where t.id=predecessor_id and public.gme_can_access_project(t.project_id)));
+create policy dependencies_member_manage on public.task_dependencies for all using(exists(select 1 from public.schedule_tasks t where t.id=predecessor_id and public.gme_can_edit_project(t.project_id))) with check(exists(select 1 from public.schedule_tasks t where t.id=predecessor_id and public.gme_can_edit_project(t.project_id)) and exists(select 1 from public.schedule_tasks t where t.id=successor_id and public.gme_can_edit_project(t.project_id)));
 drop policy if exists cost_entries_member_all on public.project_cost_entries;
-create policy cost_entries_member_all on public.project_cost_entries for all using(public.gme_can_access_project(project_id)) with check(public.gme_can_access_project(project_id));
+drop policy if exists cost_entries_member_read on public.project_cost_entries;
+drop policy if exists cost_entries_member_manage on public.project_cost_entries;
+create policy cost_entries_member_read on public.project_cost_entries for select using(public.gme_can_access_project(project_id));
+create policy cost_entries_member_manage on public.project_cost_entries for all using(public.gme_can_edit_project(project_id)) with check(public.gme_can_edit_project(project_id));
 drop policy if exists snapshots_member_all on public.project_snapshots;
-create policy snapshots_member_all on public.project_snapshots for all using(public.gme_can_access_project(project_id)) with check(public.gme_can_access_project(project_id));
+drop policy if exists snapshots_member_read on public.project_snapshots;
+drop policy if exists snapshots_member_manage on public.project_snapshots;
+create policy snapshots_member_read on public.project_snapshots for select using(public.gme_can_access_project(project_id));
+create policy snapshots_member_manage on public.project_snapshots for all using(public.gme_can_edit_project(project_id)) with check(public.gme_can_edit_project(project_id));
 drop policy if exists transfers_member_all on public.data_transfers;
-create policy transfers_member_all on public.data_transfers for all using(public.gme_is_org_member(organization_id)) with check(public.gme_is_org_member(organization_id));
+drop policy if exists transfers_member_read on public.data_transfers;
+drop policy if exists transfers_member_manage on public.data_transfers;
+create policy transfers_member_read on public.data_transfers for select using(public.gme_is_org_member(organization_id));
+create policy transfers_member_manage on public.data_transfers for all using(public.gme_can_edit_org(organization_id)) with check(public.gme_can_edit_org(organization_id));
 drop policy if exists audit_member_read on public.audit_log;
 create policy audit_member_read on public.audit_log for select using(public.gme_is_org_member(organization_id));
 
