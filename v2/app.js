@@ -32,7 +32,7 @@ function itemModal(kind='item',x=null){
   if(k!=='chapter'&&!o.parentId)return toast('Selecciona el elemento superior');
   const previous=x?{...x}:null;
   if(x)Object.assign(x,o);else d.items.push(o);
-  const validation=GMECore.validateBudget(d.items);
+  const validation=GMECore.validateBudget(d.items.filter(z=>z.subbudgetId===d.activeSubbudgetId));
   if(!validation.valid){if(x)Object.assign(x,previous);else d.items.pop();return toast(validation.errors[0])}
   save();render()
  });
