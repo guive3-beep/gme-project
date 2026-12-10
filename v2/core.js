@@ -44,10 +44,10 @@ function calcApu(lines,resources){
  const byId=new Map(resources.map(r=>[r.id,r]));
  const details=lines.map(line=>{
   const r=byId.get(line.rid);
-  if(!r) return {rid:line.rid,missing:true,quantity:num(line.factor,'Factor'),unitPrice:0,partial:0};
-  const q=num(line.factor,'Factor'),p=num(r.price,'Precio recurso');
+  if(!r && line.unitPriceSnapshot===undefined) return {rid:line.rid,missing:true,quantity:num(line.factor,'Factor'),unitPrice:0,partial:0};
+  const q=num(line.factor,'Factor'),p=num(line.unitPriceSnapshot??r.price,'Precio recurso');
   if(q<0||p<0)throw new Error('El factor y el precio del recurso no pueden ser negativos');
-  return {rid:r.id,description:r.name,resourceType:r.type,unit:r.unit,quantity:q,unitPrice:p,partial:round(q*p,4)};
+  return {rid:line.rid,description:line.descriptionSnapshot??r?.name,resourceType:line.typeSnapshot??r?.type,unit:line.unitSnapshot??r?.unit,quantity:q,unitPrice:p,partial:round(q*p,4),snapshot:line.unitPriceSnapshot!==undefined};
  });
  return {details,cost:round(sum(details,x=>x.partial),4),hasMissing:details.some(x=>x.missing)};
 }
