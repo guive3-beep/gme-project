@@ -64,3 +64,10 @@ test('monthly valuation cumulative quantities can be summed deterministically',(
  const r=C.cumulativeValuations([{date:'2026-02-01',amount:25},{date:'2026-01-01',amount:10}]);
  assert.equal(r[1].cumulative,35);
 });
+
+test('forecast CPM estimates remaining duration from declared progress',()=>{
+ const r=C.forecastCPM([{name:'A',days:10,pred:'',progress:50},{name:'B',days:5,pred:'A',progress:0}],10);
+ assert.equal(r.plannedDuration,15);
+ assert.equal(r.projectedDuration,25);
+ assert.equal(r.delayDays,10);
+});
