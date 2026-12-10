@@ -136,19 +136,19 @@ function forecastCPM(tasks,asOfDay){
   if(state.get(t.name)===1)throw new Error('Ciclo en proyección de plazo');
   if(state.get(t.name)===2)return forecast.get(t.name);
   state.set(t.name,1);
-  const planned=baseByName.get(t.name),preds=planned.predecessors.map(n=>visit(byName.get(n)));
-  const predecessorFinish=preds.length?Math.max(...preds.map(x=>x.forecastFinish)):0;
-  const start=Math.max(planned.earlyStart,predecessorFinish);
+  const planned=baseByName.get(t.name),links=parseDependencies(t).map(dep=>({...dep,predecessor:visit(byName.get(dep.name))}));
+  const constraints=links.map(d=>d.type==='FS'?d.predecessor.forecastFinish+d.lag:d.type==='SS'?d.predecessor.forecastStart+d.lag:d.type==='FF'?d.predecessor.forecastFinish+d.lag-planned.duration:d.predecessor.forecastStart+d.lag-planned.duration);
+  const start=Math.max(planned.earlyStart,...constraints);
   const progress=Math.max(0,Math.min(100,num(t.progress??0,'Avance de actividad')));
-  let remaining=0,finish;
-  if(progress>=100){finish=Math.max(planned.earlyFinish,predecessorFinish)}
-  else if(asOfDay<=start){remaining=planned.duration;finish=start+remaining}
-  else if(progress<=0){remaining=planned.duration;finish=Math.max(asOfDay,predecessorFinish)+remaining}
+  let remaining=0,finish,forecastStart=start;
+  if(progress>=100){finish=Math.max(planned.earlyFinish,start)}
+  else if(asOfDay<=start){remaining=planned.duration;forecastStart=start;finish=start+remaining}
+  else if(progress<=0){remaining=planned.duration;forecastStart=Math.max(asOfDay,start);finish=forecastStart+remaining}
   else{
    const elapsed=Math.max(1,asOfDay-planned.earlyStart),rate=progress/elapsed;
-   remaining=(100-progress)/rate;finish=Math.max(asOfDay,predecessorFinish)+remaining;
+   remaining=(100-progress)/rate;forecastStart=Math.max(asOfDay,start);finish=forecastStart+remaining;
   }
-  const row={name:t.name,plannedStart:planned.earlyStart,plannedFinish:planned.earlyFinish,progress,forecastStart:finish-remaining,forecastFinish:finish,remainingDays:remaining,delayDays:Math.max(0,finish-planned.earlyFinish)};
+  const row={name:t.name,plannedStart:planned.earlyStart,plannedFinish:planned.earlyFinish,progress,forecastStart,forecastFinish:finish,remainingDays:remaining,delayDays:Math.max(0,finish-planned.earlyFinish)};
   state.set(t.name,2);forecast.set(t.name,row);return row;
  }
  tasks.forEach(visit);
