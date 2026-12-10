@@ -30,7 +30,7 @@ Esto significa que los datos quedan en el navegador y perfil del equipo donde se
 
 ## Reglas de cálculo y límites conocidos
 
-- El presupuesto calcula costo directo desde metrado × precio unitario, GG y utilidad sobre costo directo, y el IGV sobre el subtotal configurado. Verifica la base tributaria y las condiciones del contrato antes de utilizarlo en un expediente.
+- El presupuesto calcula costo directo desde metrado × precio unitario, GG y utilidad sobre costo directo, incorpora componentes configurables fijos o porcentuales en el pie, y calcula el IGV sobre el subtotal resultante. Verifica la base tributaria y las condiciones del contrato antes de utilizarlo en un expediente.
 - El APU calcula factor × precio de recurso. Los precios congelados conservan la base del APU; al editar el recurso del catálogo no se altera esa línea ya registrada.
 - Los metrados automáticos se basan en la unidad: m² = N × L × A; m³ = N × L × A × H; otras unidades = N × L. Las fórmulas especiales deben revisarse manualmente.
 - CPM admite relaciones FS, SS, FF y SF, con desfases positivos o negativos; utiliza días corridos y duraciones deterministas. No incorpora calendarios laborales, restricciones, adelantos/retardos, vínculos SS/FF/SF, nivelación ni recursos.
