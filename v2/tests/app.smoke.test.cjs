@@ -66,3 +66,5 @@ test('all local application modules render with seeded data and no Supabase conn
  assert.equal(active.valuations[0].lines[0].qty,10);
  assert.ok(active.valuations[0].amount>active.valuations[0].directAmount);
 });
+
+assert.match(fs.readFileSync(path.join(root,'index.html'),'utf8'),/FORMULACIÓN DEL PRESUPUESTO/);
