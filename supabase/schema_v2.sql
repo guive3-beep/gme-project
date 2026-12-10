@@ -488,7 +488,7 @@ drop policy if exists membership_read on public.organization_members;
 create policy membership_read on public.organization_members for select using(public.gme_is_org_member(organization_id));
 create or replace function public.gme_is_org_admin(target_org uuid)
 returns boolean language sql stable security definer set search_path=public
-as $ select exists(select 1 from public.organization_members m where m.organization_id=target_org and m.user_id=auth.uid() and m.role in ('owner','admin')) $;
+as $$ select exists(select 1 from public.organization_members m where m.organization_id=target_org and m.user_id=auth.uid() and m.role in ('owner','admin')) $;
 drop policy if exists membership_admin_insert on public.organization_members;
 create policy membership_admin_insert on public.organization_members for insert with check(public.gme_is_org_admin(organization_id));
 drop policy if exists membership_admin_update on public.organization_members;
@@ -565,7 +565,7 @@ create policy audit_member_read on public.audit_log for select using(public.gme_
 -- y queda asignado como owner en una única transacción.
 create or replace function public.gme_create_organization(org_name text, org_tax_id text default null)
 returns uuid language plpgsql security definer set search_path=public
-as $
+as $$
 declare new_org uuid;
 begin
  if auth.uid() is null then raise exception 'Se requiere autenticación'; end if;
@@ -573,7 +573,7 @@ begin
  insert into public.organizations(name,tax_id) values(trim(org_name),nullif(trim(org_tax_id),'')) returning id into new_org;
  insert into public.organization_members(organization_id,user_id,role) values(new_org,auth.uid(),'owner');
  return new_org;
-end $;
+end $$;
 revoke all on function public.gme_create_organization(text,text) from public;
 grant execute on function public.gme_create_organization(text,text) to authenticated;
 
@@ -584,7 +584,7 @@ create unique index if not exists budget_tree_item_once_uq
 -- Impide enlazar nodos padre de otro subpresupuesto.
 create or replace function public.gme_validate_budget_tree_parent()
 returns trigger language plpgsql set search_path=public
-as $
+as $$
 declare parent_subbudget uuid;
 begin
  if new.parent_id is not null then
@@ -594,7 +594,7 @@ begin
    end if;
  end if;
  return new;
-end $;
+end $$;
 drop trigger if exists budget_tree_parent_guard on public.budget_tree;
 create trigger budget_tree_parent_guard before insert or update of parent_id,subbudget_id
  on public.budget_tree for each row execute function public.gme_validate_budget_tree_parent();
