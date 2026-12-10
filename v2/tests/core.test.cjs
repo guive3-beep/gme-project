@@ -85,3 +85,10 @@ test('CPM supports SS, FF and SF links with lag',()=>{
  assert.equal(by.get('D').earlyStart,0);
  assert.equal(r.duration,6);
 });
+
+test('budget footer lines support fixed amounts and percentages',()=>{
+ const r=C.calcBudget({items:[{kind:'item',qty:2,price:100}],gg:10,util:5,igv:18,footerLines:[{name:'Supervisión',mode:'percent',base:'direct',value:10},{name:'Otros',mode:'fixed',value:100}]});
+ assert.equal(r.extras,120);
+ assert.equal(r.subtotal,350);
+ assert.equal(r.total,413);
+});
