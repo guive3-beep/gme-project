@@ -93,3 +93,6 @@ Se incorporaron los siguientes componentes adicionales:
 - La programación de la interfaz calcula CPM básico para relaciones FS y días corridos. No incorpora calendarios, restricciones ni todos los vínculos de precedencia.
 
 No cargar este esquema en producción ni usar los resultados de demostración como sustento de expediente, licitación, valorización o reajuste contractual sin las pruebas y validaciones correspondientes.
+
+
+La hoja de presupuesto V2 ahora conserva relaciones padre-hijo entre títulos, subtítulos y partidas en los datos locales, representa el árbol recursivamente, limita el movimiento a elementos hermanos y elimina descendientes junto con su elemento superior. Se añadió validación de tipos de padre y detección de ciclos. Las pruebas automatizadas se ejecutan mediante el workflow `.github/workflows/v2-tests.yml` en GitHub Actions cuando se active para la rama.
