@@ -89,8 +89,8 @@ Se incorporaron los siguientes componentes adicionales:
 - El esquema SQL fue revisado estáticamente para corregir delimitadores de funciones y políticas; **no se ha ejecutado en PostgreSQL/Supabase**. Los triggers y políticas requieren pruebas de integración y revisión de seguridad antes de producción.
 - La autenticación y el alta/consulta de organizaciones están preparadas en el conector, pero necesitan la URL y clave pública de un proyecto Supabase exclusivo de GME.
 - Los datos de presupuesto, APU, metrados, programación y valorizaciones todavía no se sincronizan con Supabase; continúan en `localStorage`.
-- El árbol de presupuesto, las revisiones versionadas, APU congelados, valorizaciones detalladas, pie de presupuesto, fórmula polinómica con índices oficiales y reportes completos aún requieren integración de extremo a extremo.
-- La programación de la interfaz calcula CPM básico para relaciones FS y días corridos. No incorpora calendarios, restricciones ni todos los vínculos de precedencia.
+- El árbol de presupuesto, las revisiones versionadas, APU congelados, valorizaciones detalladas, pie configurable, fórmula K con índices ingresados e informes CSV ya cuentan con implementación local en V2. La sincronización remota y las validaciones normativas/contractuales siguen pendientes.
+- La programación V2 calcula CPM con relaciones FS, SS, FF y SF, desfases y días corridos; no incorpora calendarios laborales, restricciones avanzadas ni nivelación de recursos.
 
 No cargar este esquema en producción ni usar los resultados de demostración como sustento de expediente, licitación, valorización o reajuste contractual sin las pruebas y validaciones correspondientes.
 
@@ -103,7 +103,7 @@ Guía de despliegue y seguridad de Supabase V2: [supabase/DEPLOYMENT_V2.md](./su
 
 ## V2 — operación local sin Supabase
 
-La rama `restructure/s10-inspired-core` ahora desarrolla una aplicación de trabajo local sin exigir conexión a Supabase. Incluye administración de varios proyectos locales, subpresupuestos, catálogo de unidades, catálogo de partidas, historial de precios, APU con precios congelados, plantillas APU, metrados, programación CPM básica con partidas asignadas, valorización por partida y periodo, curva S derivada de programación/valorizaciones, fórmula K con índices ingresados, versiones del presupuesto e importación/exportación CSV y JSON.
+La rama `restructure/s10-inspired-core` ahora desarrolla una aplicación de trabajo local sin exigir conexión a Supabase. Incluye administración de varios proyectos locales, subpresupuestos, catálogos de unidades/títulos/partidas/recursos, historial de precios, APU con precios congelados, plantillas APU, pie de presupuesto configurable, metrados, programación CPM con vínculos FS/SS/FF/SF y desfases, proyección de retraso, valorización por partida y periodo, curva S derivada de programación/valorizaciones, fórmula K con índices ingresados, versiones del presupuesto e importación/exportación CSV y JSON.
 
 Los datos se conservan en el navegador mediante `localStorage`; no se sincronizan entre equipos o usuarios. Los alcances, límites y procedimientos están descritos en [docs/OPERACION_LOCAL_V2.md](./docs/OPERACION_LOCAL_V2.md). El conector Supabase permanece opcional y no se requiere configurar ni conectar un proyecto para utilizar los módulos locales.
 
