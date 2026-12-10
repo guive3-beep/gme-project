@@ -1,0 +1,559 @@
+-- GME PROJECT | Modelo de datos v2
+-- Arquitectura relacional inspirada en flujos de costos y presupuestos tipo S10.
+-- No reproduce ni presupone el esquema interno propietario de S10.
+-- PostgreSQL / Supabase. Ejecutar en una base NUEVA o revisar migraciones antes de aplicar.
+begin;
+
+create extension if not exists pgcrypto;
+
+-- 1. ORGANIZACIONES, USUARIOS Y PROYECTOS
+create table if not exists public.organizations (
+  id uuid primary key default gen_random_uuid(),
+  name text not null,
+  tax_id text,
+  created_at timestamptz not null default now()
+);
+create table if not exists public.organization_members (
+  organization_id uuid not null references public.organizations(id) on delete cascade,
+  user_id uuid not null references auth.users(id) on delete cascade,
+  role text not null check (role in ('owner','admin','engineer','budgeter','resident','viewer')),
+  created_at timestamptz not null default now(),
+  primary key (organization_id,user_id)
+);
+create table if not exists public.projects (
+  id uuid primary key default gen_random_uuid(),
+  organization_id uuid not null references public.organizations(id) on delete cascade,
+  code text,
+  name text not null,
+  client_name text,
+  client_tax_id text,
+  location_department text,
+  location_province text,
+  location_district text,
+  location_detail text,
+  cui text,
+  contract_number text,
+  contract_type text,
+  execution_modality text,
+  project_type text,
+  currency_code char(3) not null default 'PEN',
+  status text not null default 'draft' check(status in ('draft','formulation','approved','contracted','in_progress','suspended','completed','archived')),
+  start_date date,
+  finish_date date,
+  created_by uuid references auth.users(id),
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  unique(organization_id,code)
+);
+
+-- 2. CATÁLOGOS MAESTROS COMPARTIDOS POR ORGANIZACIÓN
+create table if not exists public.units (
+  id uuid primary key default gen_random_uuid(),
+  organization_id uuid references public.organizations(id) on delete cascade,
+  code text not null,
+  name text not null,
+  symbol text not null,
+  dimension text,
+  is_system boolean not null default false,
+  is_active boolean not null default true,
+  unique nulls not distinct (organization_id,code)
+);
+create table if not exists public.resource_catalog (
+  id uuid primary key default gen_random_uuid(),
+  organization_id uuid not null references public.organizations(id) on delete cascade,
+  code text not null,
+  description text not null,
+  resource_type text not null check(resource_type in ('labor','material','equipment','subcontract','service','tool','other')),
+  family text,
+  unit_id uuid references public.units(id),
+  iu_code text,
+  brand_or_spec text,
+  is_active boolean not null default true,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  unique(organization_id,code)
+);
+create table if not exists public.resource_prices (
+  id uuid primary key default gen_random_uuid(),
+  resource_id uuid not null references public.resource_catalog(id) on delete cascade,
+  price numeric(20,8) not null check(price >= 0),
+  currency_code char(3) not null default 'PEN',
+  valid_from date not null default current_date,
+  source text,
+  source_reference text,
+  created_by uuid references auth.users(id),
+  created_at timestamptz not null default now(),
+  unique(resource_id,valid_from,source_reference)
+);
+create table if not exists public.iu_catalog (
+  code text primary key,
+  description text not null,
+  is_active boolean not null default true
+);
+create table if not exists public.iu_indices (
+  id uuid primary key default gen_random_uuid(),
+  iu_code text not null references public.iu_catalog(code),
+  period date not null,
+  base_period text,
+  index_value numeric(20,8) not null check(index_value > 0),
+  publication_reference text,
+  created_at timestamptz not null default now(),
+  unique(iu_code,period,base_period)
+);
+create table if not exists public.title_catalog (
+  id uuid primary key default gen_random_uuid(),
+  organization_id uuid not null references public.organizations(id) on delete cascade,
+  code text,
+  description text not null,
+  category text,
+  is_active boolean not null default true,
+  created_at timestamptz not null default now()
+);
+create table if not exists public.item_catalog (
+  id uuid primary key default gen_random_uuid(),
+  organization_id uuid not null references public.organizations(id) on delete cascade,
+  code text,
+  description text not null,
+  unit_id uuid references public.units(id),
+  specialty text,
+  performance_reference numeric(20,8),
+  notes text,
+  is_active boolean not null default true,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+create table if not exists public.item_catalog_components (
+  id uuid primary key default gen_random_uuid(),
+  item_id uuid not null references public.item_catalog(id) on delete cascade,
+  component_type text not null check(component_type in ('resource','subitem')),
+  resource_id uuid references public.resource_catalog(id),
+  subitem_id uuid references public.item_catalog(id),
+  unit_id uuid references public.units(id),
+  quantity_per_unit numeric(20,10) not null default 0 check(quantity_per_unit >= 0),
+  waste_factor numeric(12,8) not null default 0 check(waste_factor >= 0),
+  crew_quantity numeric(20,8),
+  performance numeric(20,8),
+  sort_order integer not null default 0,
+  check ((component_type='resource' and resource_id is not null and subitem_id is null)
+      or (component_type='subitem' and subitem_id is not null and resource_id is null))
+);
+
+-- 3. PRESUPUESTOS Y SUBPRESUPUESTOS
+create table if not exists public.project_budgets (
+  id uuid primary key default gen_random_uuid(),
+  project_id uuid not null references public.projects(id) on delete cascade,
+  code text not null,
+  name text not null,
+  budget_kind text not null default 'base' check(budget_kind in ('base','contractual','target','meta','additional','deductive','reformulated')),
+  version integer not null default 1,
+  currency_code char(3) not null default 'PEN',
+  status text not null default 'draft' check(status in ('draft','processed','approved','locked','superseded')),
+  base_date date,
+  notes text,
+  created_by uuid references auth.users(id),
+  created_at timestamptz not null default now(),
+  unique(project_id,code,version)
+);
+create table if not exists public.subbudgets (
+  id uuid primary key default gen_random_uuid(),
+  budget_id uuid not null references public.project_budgets(id) on delete cascade,
+  code text not null,
+  name text not null,
+  specialty text,
+  sort_order integer not null default 0,
+  unique(budget_id,code)
+);
+-- El árbol almacena títulos/subtítulos/partidas en orden. La partida real vive en budget_items.
+create table if not exists public.budget_tree (
+  id uuid primary key default gen_random_uuid(),
+  subbudget_id uuid not null references public.subbudgets(id) on delete cascade,
+  parent_id uuid references public.budget_tree(id) on delete cascade,
+  node_type text not null check(node_type in ('title','subtitle','item')),
+  code text,
+  description text not null,
+  budget_item_id uuid,
+  sort_order integer not null default 0,
+  is_collapsed boolean not null default false,
+  created_at timestamptz not null default now(),
+  check ((node_type='item' and budget_item_id is not null) or (node_type<>'item' and budget_item_id is null))
+);
+create table if not exists public.budget_items (
+  id uuid primary key default gen_random_uuid(),
+  budget_id uuid not null references public.project_budgets(id) on delete cascade,
+  catalog_item_id uuid references public.item_catalog(id),
+  code text not null,
+  description text not null,
+  unit_id uuid references public.units(id),
+  unit_symbol_snapshot text,
+  quantity numeric(22,8) not null default 0 check(quantity >= 0),
+  unit_price numeric(22,8) not null default 0 check(unit_price >= 0),
+  direct_cost numeric(22,8) generated always as (quantity * unit_price) stored,
+  price_source text not null default 'manual' check(price_source in ('manual','apu','catalog','import')),
+  apu_version integer not null default 1,
+  notes text,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+alter table public.budget_tree drop constraint if exists budget_tree_budget_item_id_fkey;
+alter table public.budget_tree add constraint budget_tree_budget_item_id_fkey
+  foreign key (budget_item_id) references public.budget_items(id) on delete cascade;
+
+-- 4. APU DE PRESUPUESTO: COPIA CONGELADA DE RECURSOS Y PRECIOS USADOS
+create table if not exists public.budget_item_apu (
+  id uuid primary key default gen_random_uuid(),
+  budget_item_id uuid not null references public.budget_items(id) on delete cascade,
+  source_component_id uuid references public.item_catalog_components(id) on delete set null,
+  component_type text not null check(component_type in ('labor','material','equipment','subcontract','service','tool','other','subitem')),
+  resource_id uuid references public.resource_catalog(id) on delete set null,
+  subitem_budget_item_id uuid references public.budget_items(id) on delete set null,
+  resource_code_snapshot text,
+  description_snapshot text not null,
+  unit_symbol_snapshot text,
+  iu_code_snapshot text,
+  quantity_per_unit numeric(22,10) not null default 0 check(quantity_per_unit >= 0),
+  price_snapshot numeric(22,8) not null default 0 check(price_snapshot >= 0),
+  waste_factor numeric(12,8) not null default 0 check(waste_factor >= 0),
+  partial_per_unit numeric(22,8) not null default 0,
+  sort_order integer not null default 0
+);
+
+-- 5. GASTOS GENERALES Y DISEÑO DEL PIE DEL PRESUPUESTO
+create table if not exists public.overhead_groups (
+  id uuid primary key default gen_random_uuid(),
+  budget_id uuid not null references public.project_budgets(id) on delete cascade,
+  code text,
+  description text not null,
+  calculation_type text not null default 'percentage' check(calculation_type in ('percentage','fixed','monthly')),
+  percentage numeric(12,8) not null default 0,
+  amount numeric(22,8) not null default 0,
+  sort_order integer not null default 0
+);
+create table if not exists public.budget_footer_lines (
+  id uuid primary key default gen_random_uuid(),
+  budget_id uuid not null references public.project_budgets(id) on delete cascade,
+  code text,
+  description text not null,
+  line_type text not null check(line_type in ('direct_cost','overhead','profit','subtotal','tax','deduction','addition','total','custom')),
+  calculation_base text,
+  percentage numeric(12,8),
+  fixed_amount numeric(22,8),
+  sign smallint not null default 1 check(sign in (-1,1)),
+  sort_order integer not null default 0,
+  is_visible boolean not null default true
+);
+
+-- 6. METRADOS VINCULADOS A PARTIDAS
+create table if not exists public.takeoff_sheets (
+  id uuid primary key default gen_random_uuid(),
+  budget_id uuid not null references public.project_budgets(id) on delete cascade,
+  code text,
+  name text not null,
+  specialty text,
+  version integer not null default 1,
+  created_at timestamptz not null default now()
+);
+create table if not exists public.takeoff_lines (
+  id uuid primary key default gen_random_uuid(),
+  sheet_id uuid not null references public.takeoff_sheets(id) on delete cascade,
+  budget_item_id uuid references public.budget_items(id) on delete set null,
+  item_code_snapshot text,
+  description text not null,
+  unit_symbol_snapshot text,
+  quantity_formula text,
+  length numeric(22,8) not null default 1,
+  width numeric(22,8) not null default 1,
+  height numeric(22,8) not null default 1,
+  number_factor numeric(22,8) not null default 1,
+  subtotal numeric(22,8) not null default 0,
+  sort_order integer not null default 0,
+  reference text
+);
+
+-- 7. FÓRMULA POLINÓMICA E HISTÓRICO DE ÍNDICES
+create table if not exists public.polynomial_formulas (
+  id uuid primary key default gen_random_uuid(),
+  budget_id uuid not null references public.project_budgets(id) on delete cascade,
+  subbudget_id uuid references public.subbudgets(id) on delete cascade,
+  code text not null,
+  name text not null,
+  base_period date not null,
+  sort_order integer not null default 0,
+  created_at timestamptz not null default now(),
+  unique(budget_id,code)
+);
+create table if not exists public.polynomial_monomials (
+  id uuid primary key default gen_random_uuid(),
+  formula_id uuid not null references public.polynomial_formulas(id) on delete cascade,
+  symbol text not null,
+  description text not null,
+  coefficient numeric(8,5) not null check(coefficient >= 0.05 and coefficient <= 1),
+  iu_codes text[] not null default '{}',
+  base_index numeric(20,8),
+  current_index numeric(20,8),
+  sort_order integer not null default 0,
+  check(cardinality(iu_codes) between 1 and 3),
+  unique(formula_id,symbol)
+);
+
+-- 8. PROGRAMACIÓN, VALORIZACIONES Y CONTROL DE OBRA
+create table if not exists public.work_calendars (
+  id uuid primary key default gen_random_uuid(),
+  project_id uuid not null references public.projects(id) on delete cascade,
+  name text not null,
+  hours_per_day numeric(8,3) not null default 8,
+  workdays smallint[] not null default '{1,2,3,4,5,6}',
+  holidays date[] not null default '{}'
+);
+create table if not exists public.schedule_tasks (
+  id uuid primary key default gen_random_uuid(),
+  project_id uuid not null references public.projects(id) on delete cascade,
+  budget_item_id uuid references public.budget_items(id) on delete set null,
+  parent_id uuid references public.schedule_tasks(id) on delete cascade,
+  wbs_code text,
+  name text not null,
+  duration_days numeric(14,4) not null default 1,
+  start_date date,
+  finish_date date,
+  baseline_start date,
+  baseline_finish date,
+  actual_start date,
+  actual_finish date,
+  progress numeric(8,4) not null default 0 check(progress between 0 and 100),
+  calendar_id uuid references public.work_calendars(id),
+  sort_order integer not null default 0
+);
+create table if not exists public.task_dependencies (
+  predecessor_id uuid not null references public.schedule_tasks(id) on delete cascade,
+  successor_id uuid not null references public.schedule_tasks(id) on delete cascade,
+  relationship text not null default 'FS' check(relationship in ('FS','SS','FF','SF')),
+  lag_days numeric(14,4) not null default 0,
+  primary key(predecessor_id,successor_id),
+  check(predecessor_id<>successor_id)
+);
+create table if not exists public.valuations (
+  id uuid primary key default gen_random_uuid(),
+  budget_id uuid not null references public.project_budgets(id) on delete cascade,
+  number integer not null,
+  period_start date not null,
+  period_end date not null,
+  status text not null default 'draft' check(status in ('draft','submitted','approved','rejected','paid')),
+  previous_amount numeric(22,8) not null default 0,
+  current_amount numeric(22,8) not null default 0,
+  cumulative_amount numeric(22,8) not null default 0,
+  physical_progress numeric(9,6) not null default 0,
+  notes text,
+  approved_at timestamptz,
+  created_at timestamptz not null default now(),
+  unique(budget_id,number),
+  check(period_end>=period_start)
+);
+create table if not exists public.valuation_details (
+  id uuid primary key default gen_random_uuid(),
+  valuation_id uuid not null references public.valuations(id) on delete cascade,
+  budget_item_id uuid not null references public.budget_items(id),
+  previous_quantity numeric(22,8) not null default 0,
+  current_quantity numeric(22,8) not null default 0,
+  cumulative_quantity numeric(22,8) not null default 0,
+  unit_price_snapshot numeric(22,8) not null default 0,
+  current_amount numeric(22,8) not null default 0,
+  cumulative_amount numeric(22,8) not null default 0,
+  unique(valuation_id,budget_item_id)
+);
+create table if not exists public.valuation_adjustments (
+  id uuid primary key default gen_random_uuid(),
+  valuation_id uuid not null references public.valuations(id) on delete cascade,
+  adjustment_type text not null check(adjustment_type in ('polynomial_adjustment','advance_amortization','retention','deduction','additional','tax','other')),
+  description text not null,
+  reference_code text,
+  amount numeric(22,8) not null default 0,
+  sort_order integer not null default 0
+);
+create table if not exists public.project_cost_entries (
+  id uuid primary key default gen_random_uuid(),
+  project_id uuid not null references public.projects(id) on delete cascade,
+  entry_date date not null,
+  description text not null,
+  amount numeric(22,8) not null,
+  cost_type text,
+  source_reference text
+);
+create table if not exists public.project_snapshots (
+  id uuid primary key default gen_random_uuid(),
+  project_id uuid not null references public.projects(id) on delete cascade,
+  snapshot_date date not null,
+  planned_value numeric(22,8) not null default 0,
+  earned_value numeric(22,8) not null default 0,
+  actual_cost numeric(22,8) not null default 0,
+  planned_progress numeric(9,6) not null default 0,
+  actual_progress numeric(9,6) not null default 0,
+  unique(project_id,snapshot_date)
+);
+
+-- 9. VERSIONES, IMPORTACIONES, EXPORTACIONES Y AUDITORÍA
+create table if not exists public.budget_revisions (
+  id uuid primary key default gen_random_uuid(),
+  budget_id uuid not null references public.project_budgets(id) on delete cascade,
+  revision_number integer not null,
+  description text,
+  snapshot jsonb not null,
+  created_by uuid references auth.users(id),
+  created_at timestamptz not null default now(),
+  unique(budget_id,revision_number)
+);
+create table if not exists public.data_transfers (
+  id uuid primary key default gen_random_uuid(),
+  organization_id uuid not null references public.organizations(id) on delete cascade,
+  project_id uuid references public.projects(id) on delete set null,
+  transfer_type text not null check(transfer_type in ('import','export','backup','restore')),
+  file_name text,
+  format text,
+  status text not null default 'pending',
+  row_count integer,
+  error_report jsonb,
+  created_by uuid references auth.users(id),
+  created_at timestamptz not null default now()
+);
+create table if not exists public.audit_log (
+  id bigint generated always as identity primary key,
+  organization_id uuid references public.organizations(id) on delete cascade,
+  user_id uuid references auth.users(id),
+  table_name text not null,
+  record_id uuid,
+  action text not null check(action in ('insert','update','delete')),
+  before_data jsonb,
+  after_data jsonb,
+  created_at timestamptz not null default now()
+);
+
+-- 10. ÍNDICES PARA CONSULTAS HABITUALES
+create index if not exists projects_org_idx on public.projects(organization_id);
+create index if not exists resources_org_type_idx on public.resource_catalog(organization_id,resource_type,is_active);
+create index if not exists resource_prices_resource_date_idx on public.resource_prices(resource_id,valid_from desc);
+create index if not exists budgets_project_idx on public.project_budgets(project_id,status);
+create index if not exists subbudgets_budget_idx on public.subbudgets(budget_id,sort_order);
+create index if not exists budget_tree_subbudget_order_idx on public.budget_tree(subbudget_id,sort_order);
+create index if not exists budget_items_budget_idx on public.budget_items(budget_id,code);
+create index if not exists apu_budget_item_idx on public.budget_item_apu(budget_item_id,sort_order);
+create index if not exists valuations_budget_period_idx on public.valuations(budget_id,period_start,period_end);
+create index if not exists schedule_project_order_idx on public.schedule_tasks(project_id,sort_order);
+
+-- 11. CONTROL DE ACCESO MULTIORGANIZACIÓN
+create or replace function public.gme_is_org_member(target_org uuid)
+returns boolean language sql stable security definer set search_path=public
+as $$ select exists(select 1 from public.organization_members m where m.organization_id=target_org and m.user_id=auth.uid()) $$;
+create or replace function public.gme_can_access_project(target_project uuid)
+returns boolean language sql stable security definer set search_path=public
+as $$ select exists(select 1 from public.projects p join public.organization_members m on m.organization_id=p.organization_id where p.id=target_project and m.user_id=auth.uid()) $$;
+
+alter table public.organizations enable row level security;
+alter table public.organization_members enable row level security;
+alter table public.projects enable row level security;
+alter table public.units enable row level security;
+alter table public.resource_catalog enable row level security;
+alter table public.resource_prices enable row level security;
+alter table public.iu_catalog enable row level security;
+alter table public.iu_indices enable row level security;
+alter table public.title_catalog enable row level security;
+alter table public.item_catalog enable row level security;
+alter table public.item_catalog_components enable row level security;
+alter table public.project_budgets enable row level security;
+alter table public.subbudgets enable row level security;
+alter table public.budget_tree enable row level security;
+alter table public.budget_items enable row level security;
+alter table public.budget_item_apu enable row level security;
+alter table public.overhead_groups enable row level security;
+alter table public.budget_footer_lines enable row level security;
+alter table public.takeoff_sheets enable row level security;
+alter table public.takeoff_lines enable row level security;
+alter table public.polynomial_formulas enable row level security;
+alter table public.polynomial_monomials enable row level security;
+alter table public.work_calendars enable row level security;
+alter table public.schedule_tasks enable row level security;
+alter table public.task_dependencies enable row level security;
+alter table public.valuations enable row level security;
+alter table public.valuation_details enable row level security;
+alter table public.valuation_adjustments enable row level security;
+alter table public.project_cost_entries enable row level security;
+alter table public.project_snapshots enable row level security;
+alter table public.budget_revisions enable row level security;
+alter table public.data_transfers enable row level security;
+alter table public.audit_log enable row level security;
+
+-- Políticas de lectura/escritura: cada miembro opera solo dentro de su organización.
+drop policy if exists org_members_read on public.organizations;
+create policy org_members_read on public.organizations for select using(public.gme_is_org_member(id));
+drop policy if exists org_members_manage on public.organizations;
+create policy org_members_manage on public.organizations for update using(exists(select 1 from public.organization_members m where m.organization_id=id and m.user_id=auth.uid() and m.role in ('owner','admin')));
+drop policy if exists membership_read on public.organization_members;
+create policy membership_read on public.organization_members for select using(public.gme_is_org_member(organization_id));
+drop policy if exists projects_member_all on public.projects;
+create policy projects_member_all on public.projects for all using(public.gme_is_org_member(organization_id)) with check(public.gme_is_org_member(organization_id));
+drop policy if exists units_member_all on public.units;
+create policy units_member_all on public.units for all using(organization_id is null or public.gme_is_org_member(organization_id)) with check(organization_id is not null and public.gme_is_org_member(organization_id));
+drop policy if exists resources_member_all on public.resource_catalog;
+create policy resources_member_all on public.resource_catalog for all using(public.gme_is_org_member(organization_id)) with check(public.gme_is_org_member(organization_id));
+drop policy if exists resource_prices_member_all on public.resource_prices;
+create policy resource_prices_member_all on public.resource_prices for all using(exists(select 1 from public.resource_catalog r where r.id=resource_id and public.gme_is_org_member(r.organization_id))) with check(exists(select 1 from public.resource_catalog r where r.id=resource_id and public.gme_is_org_member(r.organization_id)));
+drop policy if exists iu_catalog_member_read on public.iu_catalog;
+create policy iu_catalog_member_read on public.iu_catalog for select using(auth.uid() is not null);
+drop policy if exists iu_indices_member_read on public.iu_indices;
+create policy iu_indices_member_read on public.iu_indices for select using(auth.uid() is not null);
+drop policy if exists title_catalog_member_all on public.title_catalog;
+create policy title_catalog_member_all on public.title_catalog for all using(public.gme_is_org_member(organization_id)) with check(public.gme_is_org_member(organization_id));
+drop policy if exists item_catalog_member_all on public.item_catalog;
+create policy item_catalog_member_all on public.item_catalog for all using(public.gme_is_org_member(organization_id)) with check(public.gme_is_org_member(organization_id));
+drop policy if exists item_components_member_all on public.item_catalog_components;
+create policy item_components_member_all on public.item_catalog_components for all using(exists(select 1 from public.item_catalog i where i.id=item_id and public.gme_is_org_member(i.organization_id))) with check(exists(select 1 from public.item_catalog i where i.id=item_id and public.gme_is_org_member(i.organization_id)));
+
+-- Tablas que dependen de presupuesto: se valida la organización a través del proyecto.
+do $policies$
+declare t text; project_expr text;
+begin
+ foreach t in array array['project_budgets','subbudgets','budget_tree','budget_items','budget_item_apu','overhead_groups','budget_footer_lines','takeoff_sheets','takeoff_lines','polynomial_formulas','polynomial_monomials','valuations','valuation_details','valuation_adjustments','budget_revisions'] loop
+   execute format('drop policy if exists %I on public.%I',t||'_member_all',t);
+   if t='project_budgets' then project_expr := 'project_id';
+   elsif t in ('subbudgets','budget_tree','budget_items','budget_item_apu','overhead_groups','budget_footer_lines','takeoff_sheets','polynomial_formulas','valuations','budget_revisions') then
+     project_expr := case t
+       when 'subbudgets' then '(select b.project_id from public.project_budgets b join public.subbudgets s on s.budget_id=b.id where s.id=id)'
+       when 'budget_tree' then '(select b.project_id from public.subbudgets s join public.project_budgets b on b.id=s.budget_id where s.id=subbudget_id)'
+       when 'budget_items' then '(select project_id from public.project_budgets where id=budget_id)'
+       when 'budget_item_apu' then '(select b.project_id from public.budget_items i join public.project_budgets b on b.id=i.budget_id where i.id=budget_item_id)'
+       when 'overhead_groups' then '(select project_id from public.project_budgets where id=budget_id)'
+       when 'budget_footer_lines' then '(select project_id from public.project_budgets where id=budget_id)'
+       when 'takeoff_sheets' then '(select project_id from public.project_budgets where id=budget_id)'
+       when 'polynomial_formulas' then '(select project_id from public.project_budgets where id=budget_id)'
+       when 'valuations' then '(select project_id from public.project_budgets where id=budget_id)'
+       when 'budget_revisions' then '(select project_id from public.project_budgets where id=budget_id)'
+     end;
+   elsif t='takeoff_lines' then project_expr := '(select b.project_id from public.takeoff_sheets s join public.project_budgets b on b.id=s.budget_id where s.id=sheet_id)';
+   elsif t='polynomial_monomials' then project_expr := '(select b.project_id from public.polynomial_formulas f join public.project_budgets b on b.id=f.budget_id where f.id=formula_id)';
+   elsif t='valuation_details' then project_expr := '(select b.project_id from public.valuations v join public.project_budgets b on b.id=v.budget_id where v.id=valuation_id)';
+   elsif t='valuation_adjustments' then project_expr := '(select b.project_id from public.valuations v join public.project_budgets b on b.id=v.budget_id where v.id=valuation_id)';
+   end if;
+   execute format('create policy %I on public.%I for all using (public.gme_can_access_project(%s)) with check (public.gme_can_access_project(%s))',t||'_member_all',t,project_expr,project_expr);
+ end loop;
+end $policies$;
+
+drop policy if exists calendars_member_all on public.work_calendars;
+create policy calendars_member_all on public.work_calendars for all using(public.gme_can_access_project(project_id)) with check(public.gme_can_access_project(project_id));
+drop policy if exists tasks_member_all on public.schedule_tasks;
+create policy tasks_member_all on public.schedule_tasks for all using(public.gme_can_access_project(project_id)) with check(public.gme_can_access_project(project_id));
+drop policy if exists dependencies_member_all on public.task_dependencies;
+create policy dependencies_member_all on public.task_dependencies for all using(exists(select 1 from public.schedule_tasks t where t.id=predecessor_id and public.gme_can_access_project(t.project_id))) with check(exists(select 1 from public.schedule_tasks t where t.id=predecessor_id and public.gme_can_access_project(t.project_id)) and exists(select 1 from public.schedule_tasks t where t.id=successor_id and public.gme_can_access_project(t.project_id)));
+drop policy if exists cost_entries_member_all on public.project_cost_entries;
+create policy cost_entries_member_all on public.project_cost_entries for all using(public.gme_can_access_project(project_id)) with check(public.gme_can_access_project(project_id));
+drop policy if exists snapshots_member_all on public.project_snapshots;
+create policy snapshots_member_all on public.project_snapshots for all using(public.gme_can_access_project(project_id)) with check(public.gme_can_access_project(project_id));
+drop policy if exists transfers_member_all on public.data_transfers;
+create policy transfers_member_all on public.data_transfers for all using(public.gme_is_org_member(organization_id)) with check(public.gme_is_org_member(organization_id));
+drop policy if exists audit_member_read on public.audit_log;
+create policy audit_member_read on public.audit_log for select using(public.gme_is_org_member(organization_id));
+
+commit;
+
+-- NOTAS DE IMPLEMENTACIÓN:
+-- A) La app aún debe implementar transacciones CRUD y autenticación Supabase antes de usar este modelo.
+-- B) Los precios y descripciones de APU se guardan como snapshots para conservar la historia del presupuesto.
+-- C) No cargar índices INEI inventados: poblar iu_catalog e iu_indices desde publicaciones oficiales verificadas.
+-- D) Validar reglas peruanas de pie, GG, IGV, reajuste y valorizaciones según el contrato y expediente.
+-- E) Las políticas RLS son una base de aislamiento por organización; revisar y probar permisos por rol antes de producción.
