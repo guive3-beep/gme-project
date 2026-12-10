@@ -7,7 +7,7 @@ test('all local application modules render with seeded data and no Supabase conn
  const storage=new Map();
  const elements=new Map();
  const document={
-  getElementById(id){if(!elements.has(id))elements.set(id,{id,innerHTML:'',textContent:'',value:'',style:{},files:[],onclick:null});return elements.get(id)},
+  getElementById(id){if(!elements.has(id))elements.set(id,{id,innerHTML:'',textContent:'',value:'',style:{},files:[],options:[],selectedOptions:[],onclick:null});return elements.get(id)},
   querySelectorAll(){return []}
  };
  const context={console,document,localStorage:{getItem:k=>storage.get(k)||null,setItem:(k,v)=>storage.set(k,v)},confirm:()=>true,setTimeout:()=>0,clearTimeout:()=>{},Blob,URL,FileReader:function(){}};
