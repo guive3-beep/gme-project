@@ -8,3 +8,7 @@ input[type=file]{display:block;margin-top:8px;max-width:100%}
 .tablewrap table tbody tr.item td:nth-child(2){color:#33465b}
 .tablewrap table td input[type=number]{max-width:110px}
 @media print{aside,header,footer,.head button,.toolbar button,.actions,.toast{display:none!important}main{margin:0!important}article{padding:0!important}.card{box-shadow:none!important;border:0!important}.tablewrap{overflow:visible!important}body{background:white!important;font-size:10px}.chart{max-height:220px}}
+
+/* Presupuesto jerárquico estilo software de costos */
+.budget-context{margin-bottom:12px}.budget-context .toolbar{align-items:center}.budget-context select{min-width:240px;padding:8px;border:1px solid var(--line);border-radius:6px;background:white}.budget-summary{max-width:390px;margin:16px 0 0 auto;padding-top:8px;border-top:2px solid var(--line)}#bud tbody tr.chapter td{background:#e8eef5;font-weight:800;border-top:1px solid #ccd7e2}#bud tbody tr.subchapter td{background:#f4f6f9;font-weight:700}#bud tbody tr.chapter td:nth-child(6),#bud tbody tr.subchapter td:nth-child(6){font-weight:800;color:#233d5a}#bud .budget-description{min-width:280px;white-space:normal}#bud td:last-child{min-width:190px}.budget-context .tag{margin-left:auto}
+@media(max-width:620px){.budget-context .toolbar{align-items:stretch}.budget-context .tag{margin-left:0}}
