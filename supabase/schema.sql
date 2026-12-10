@@ -111,3 +111,80 @@ alter table public.project_cost_entries enable row level security;
 alter table public.project_snapshots enable row level security;
 -- IMPORTANTE: RLS sin políticas implica acceso denegado a usuarios API no privilegiados.
 -- Crear políticas específicas por organización antes de conectar el frontend.
+
+
+-- Clasificación ampliada de recursos para APU y fórmula polinómica.
+alter table public.resources
+ add column if not exists internal_code text,
+ add column if not exists resource_family text,
+ add column if not exists iu_code text,
+ add column if not exists is_active boolean not null default true;
+create unique index if not exists resources_org_internal_code_uq
+ on public.resources(organization_id, internal_code)
+ where internal_code is not null and internal_code <> '';
+
+-- Una fórmula por cada parte homogénea del presupuesto; una obra puede requerir varias.
+create table if not exists public.polynomial_formulas (
+ id uuid primary key default gen_random_uuid(),
+ project_id uuid not null references public.projects(id) on delete cascade,
+ code text not null,
+ name text not null,
+ budget_component text,
+ base_month date,
+ sort_order integer not null default 0,
+ created_at timestamptz not null default now(),
+ unique(project_id, code)
+);
+create table if not exists public.polynomial_monomials (
+ id uuid primary key default gen_random_uuid(),
+ formula_id uuid not null references public.polynomial_formulas(id) on delete cascade,
+ code text not null,
+ description text not null,
+ component_type text not null check (component_type in ('labor','materials','equipment','various','overheads_profit')),
+ coefficient numeric(6,3) not null check (coefficient >= 0.050 and coefficient <= 1.000),
+ iu_codes text[] not null default '{}',
+ base_index numeric(14,6),
+ current_index numeric(14,6),
+ sort_order integer not null default 0,
+ check (cardinality(iu_codes) <= 3),
+ unique(formula_id, code)
+);
+create index if not exists polynomial_formulas_project_idx on public.polynomial_formulas(project_id);
+create index if not exists polynomial_monomials_formula_idx on public.polynomial_monomials(formula_id);
+
+-- Límites de estructura del D.S. 011-79-VC: hasta 8 monomios por fórmula
+-- y hasta 4 fórmulas por obra (validación adicional de la aplicación).
+create or replace function public.gme_check_polynomial_limits()
+returns trigger language plpgsql as $$
+declare
+ target_formula uuid;
+ target_project uuid;
+ monomial_count integer;
+ formula_count integer;
+begin
+ if tg_table_name = 'polynomial_monomials' then
+   target_formula := coalesce(new.formula_id, old.formula_id);
+   select count(*) into monomial_count from public.polynomial_monomials
+    where formula_id = target_formula and (tg_op = 'INSERT' or id <> old.id);
+   if tg_op = 'INSERT' and monomial_count >= 8 then
+     raise exception 'Una fórmula polinómica no puede exceder 8 monomios';
+   end if;
+ else
+   target_project := coalesce(new.project_id, old.project_id);
+   select count(*) into formula_count from public.polynomial_formulas
+    where project_id = target_project and (tg_op = 'INSERT' or id <> old.id);
+   if tg_op = 'INSERT' and formula_count >= 4 then
+     raise exception 'Una obra no puede exceder 4 fórmulas polinómicas en esta configuración';
+   end if;
+ end if;
+ return coalesce(new,old);
+end $$;
+drop trigger if exists polynomial_monomials_limit on public.polynomial_monomials;
+create trigger polynomial_monomials_limit before insert on public.polynomial_monomials
+ for each row execute function public.gme_check_polynomial_limits();
+drop trigger if exists polynomial_formulas_limit on public.polynomial_formulas;
+create trigger polynomial_formulas_limit before insert on public.polynomial_formulas
+ for each row execute function public.gme_check_polynomial_limits();
+
+alter table public.polynomial_formulas enable row level security;
+alter table public.polynomial_monomials enable row level security;
