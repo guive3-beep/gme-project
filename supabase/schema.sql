@@ -136,6 +136,7 @@ create table if not exists public.polynomial_formulas (
  created_at timestamptz not null default now(),
  unique(project_id, code)
 );
+alter table public.polynomial_formulas add column if not exists work_group text not null default 'obra-principal';
 create table if not exists public.polynomial_monomials (
  id uuid primary key default gen_random_uuid(),
  formula_id uuid not null references public.polynomial_formulas(id) on delete cascade,
