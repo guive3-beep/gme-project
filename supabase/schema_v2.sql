@@ -498,7 +498,10 @@ create policy membership_admin_delete on public.organization_members for delete 
 drop policy if exists projects_member_all on public.projects;
 create policy projects_member_all on public.projects for all using(public.gme_is_org_member(organization_id)) with check(public.gme_is_org_member(organization_id));
 drop policy if exists units_member_all on public.units;
-create policy units_member_all on public.units for all using(organization_id is null or public.gme_is_org_member(organization_id)) with check(organization_id is not null and public.gme_is_org_member(organization_id));
+drop policy if exists units_member_read on public.units;
+drop policy if exists units_org_manage on public.units;
+create policy units_member_read on public.units for select using(organization_id is null or public.gme_is_org_member(organization_id));
+create policy units_org_manage on public.units for all using(organization_id is not null and public.gme_is_org_member(organization_id)) with check(organization_id is not null and public.gme_is_org_member(organization_id));
 drop policy if exists resources_member_all on public.resource_catalog;
 create policy resources_member_all on public.resource_catalog for all using(public.gme_is_org_member(organization_id)) with check(public.gme_is_org_member(organization_id));
 drop policy if exists resource_prices_member_all on public.resource_prices;
