@@ -19,7 +19,7 @@ Esto significa que los datos quedan en el navegador y perfil del equipo donde se
 8. **APU:** factores de consumo, costo por recurso, edición de factores y aplicación del costo calculado a la partida. Cada línea nueva conserva el precio, descripción, tipo y unidad del recurso al momento de incorporarla.
 9. **Plantillas APU:** guardar y aplicar descomposiciones de recursos.
 10. **Metrados:** hojas por partida con número, largo, ancho y alto; el metrado se acumula en la partida.
-11. **Programación:** actividades, duraciones, precedencias FS, CPM básico, holgura y asignación de partidas presupuestales.
+11. **Programación:** actividades, duraciones, precedencias FS, CPM con vínculos FS, SS, FF y SF, desfases (lag), holgura, ruta crítica y asignación de partidas presupuestales.
 12. **Valorizaciones:** cantidades ejecutadas por partida y periodo; congela el precio unitario usado en el periodo y valida el metrado acumulado contra la cantidad contractual.
 13. **Curva S:** curva programada ponderada por el valor de las partidas vinculadas a actividades y curva real a partir de valorizaciones registradas.
 14. **Presupuesto analítico:** agrupación por tipo de recurso y monto de partidas sin APU descompuesto.
@@ -33,7 +33,7 @@ Esto significa que los datos quedan en el navegador y perfil del equipo donde se
 - El presupuesto calcula costo directo desde metrado × precio unitario, GG y utilidad sobre costo directo, y el IGV sobre el subtotal configurado. Verifica la base tributaria y las condiciones del contrato antes de utilizarlo en un expediente.
 - El APU calcula factor × precio de recurso. Los precios congelados conservan la base del APU; al editar el recurso del catálogo no se altera esa línea ya registrada.
 - Los metrados automáticos se basan en la unidad: m² = N × L × A; m³ = N × L × A × H; otras unidades = N × L. Las fórmulas especiales deben revisarse manualmente.
-- CPM trabaja con relaciones fin-a-inicio (FS), días corridos y una sola lógica de duración. No incorpora calendarios laborales, restricciones, adelantos/retardos, vínculos SS/FF/SF, nivelación ni recursos.
+- CPM admite relaciones FS, SS, FF y SF, con desfases positivos o negativos; utiliza días corridos y duraciones deterministas. No incorpora calendarios laborales, restricciones, adelantos/retardos, vínculos SS/FF/SF, nivelación ni recursos.
 - La curva S programada se calcula linealmente dentro de la duración CPM de cada actividad y solo pondera partidas asignadas a actividades. No distribuye automáticamente el saldo sin asignación.
 - La valorización registra metrado mensual por partida y precio unitario guardado en el momento del registro. No implementa todavía adelantos, amortizaciones, retenciones, reajustes, deductivos, controversias ni circuito de aprobación.
 - La fórmula K usa K = suma de coeficiente × índice actual / índice base cuando cada monomio tiene un único IU. Los monomios con múltiples IU requieren definir y validar su composición y ponderaciones; no se inventan.
